@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PTC 個人實驗紀錄本（雲端 Excel 同步版）</title>
+  <!-- Google Identity Services (OAuth 2.0) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- SheetJS for .xlsx generation & reading -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --primary: #0f4c81;
+      --primary-light: #e0f2fe;
+      --teal: #0d9488;
+      --teal-light: #f0fdfa;
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --warn: #d97706;
+      --warn-bg: #fffbeb;
+      --ok: #16a34a;
+      --ok-bg: #f0fdf4;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 90px;
+    }
+    .hidden { display: none !important; }
+
+    /* Top Navbar */
+    .navbar {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(255,255,255,0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
+    }
+    .nav-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand {
+      display: flex; align-items: center; gap: 8px;
+      font-weight: 800; font-size: 16px; color: var(--primary);
+    }
+    .brand-icon {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--primary), var(--teal));
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-size: 17px;
+    }
+    .nav-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: none; border-radius: 10px; padding: 8px 13px;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      transition: all 0.15s ease; white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: #0c3d68; }
+    .btn-teal { background: var(--teal); color: #fff; }
+    .btn-teal:hover { background: #0f766e; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .btn-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-xs { padding: 4px 8px; font-size: 11px; border-radius: 7px; }
+    .btn-google {
+      background: #fff; color: #1f2937; border: 1px solid #cbd5e1;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    }
+    .btn-google:hover { background: #f8fafc; }
+
+    /* Sync Pill */
+    .sync-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; font-weight: 700;
+      padding: 5px 10px; border-radius: 999px;
+      background: var(--ok-bg); color: var(--ok); border: 1px solid #bbf7d0;
+    }
+    .sync-pill.syncing { background: var(--warn-bg); color: var(--warn); border-color: #fde68a; }
+    .sync-pill.error { background: var(--danger-bg); color: var(--danger); border-color: #fecaca; }
+
+    /* Container */
+    .container { max-width: 1120px; margin: 16px auto; padding: 0 14px; }
+
+    /* Cloud Banner */
+    .cloud-bar {
+      background: linear-gradient(135deg, #eff6ff, #f0fdfa);
+      border: 1px solid #bfdbfe;
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap;
+    }
+    .cloud-info { font-size: 13px; color: var(--text); }
+    .cloud-info strong { color: var(--primary); }
+    .cloud-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
+      margin-bottom: 12px; padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-title { font-size: 16px; font-weight: 800; color: var(--primary); display: flex; align-items: center; gap: 6px; }
+
+    /* Inputs */
+    .input, select.input, textarea.input {
+      width: 100%; padding: 8px 10px;
+      border: 1px solid #cbd5e1; border-radius: 9px;
+      font-size: 13px; font-family: inherit;
+      background: #fff; color: var(--text);
+      transition: border-color 0.15s;
+    }
+    .input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(15,76,129,0.1); }
+    .input-sm { padding: 5px 7px; font-size: 12px; border-radius: 7px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    @media (max-width: 768px) {
+      .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+
+    /* Template Tabs */
+    .tpl-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 800;
+      background: var(--primary-light); color: var(--primary);
+    }
+    .mode-pills { display: inline-flex; background: #f1f5f9; padding: 3px; border-radius: 10px; gap: 4px; }
+    .mode-pill {
+      border: none; background: transparent; padding: 6px 12px;
+      border-radius: 8px; font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer;
+    }
+    .mode-pill.active { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 680px; }
+    th {
+      background: #f8fafc; color: var(--primary); font-weight: 800;
+      text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td { padding: 7px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    .calc-val { font-weight: 800; color: var(--primary); font-variant-numeric: tabular-nums; }
+
+    /* Status Tags */
+    .tag { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+    .tag-ok { background: var(--ok-bg); color: var(--ok); }
+    .tag-warn { background: var(--warn-bg); color: var(--warn); }
+    .tag-danger { background: var(--danger-bg); color: var(--danger); }
+    .tag-info { background: var(--primary-light); color: var(--primary); }
+
+    /* SOP Steps */
+    .sop-list { display: flex; flex-direction: column; gap: 8px; }
+    .sop-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+      background: #fff; transition: background 0.15s;
+    }
+    .sop-item.done { background: #f8fafc; opacity: 0.72; }
+    .sop-item.done .sop-text { text-decoration: line-through; color: var(--muted); }
+    .sop-item input[type="checkbox"] { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--teal); cursor: pointer; flex-shrink: 0; }
+    .sop-body { flex: 1; font-size: 13px; }
+    .sop-warn { color: var(--danger); font-weight: 700; font-size: 12px; margin-top: 3px; }
+    .sop-note { color: var(--primary); font-size: 12px; margin-top: 3px; }
+    .timer-btn {
+      background: var(--teal-light); color: var(--teal); border: 1px solid #99f6e4;
+      border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .timer-btn:hover { background: #ccfbf1; }
+
+    /* Photo Grid */
+    .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; }
+    .photo-card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #f8fafc; }
+    .photo-card img { width: 100%; height: 130px; object-fit: cover; display: block; cursor: pointer; }
+    .photo-meta { padding: 6px 8px; display: flex; gap: 6px; align-items: center; }
+
+    /* Floating Timer Bar */
+    .timer-bar {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      z-index: 80; background: #0f172a; color: #fff;
+      padding: 10px 16px; border-radius: 999px;
+      display: flex; align-items: center; gap: 12px;
+      box-shadow: 0 10px 25px rgba(15,23,42,0.28);
+      font-size: 13px; font-weight: 700;
+    }
+    .timer-digits { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 18px; color: #5eead4; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(15, 23, 42, 0.5);
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px;
+    }
+    .modal {
+      background: #fff; border-radius: 16px; width: 100%; max-width: 680px;
+      max-height: 86vh; display: flex; flex-direction: column;
+      box-shadow: 0 20px 45px rgba(15,23,42,0.22);
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-title { font-size: 16px; font-weight: 800; color: var(--primary); }
+    .modal-body { padding: 16px 18px; overflow-y: auto; }
+    .nb-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 11px 12px; border: 1px solid var(--border); border-radius: 11px;
+      margin-bottom: 8px; background: #fff;
+    }
+    .nb-item.active { border-color: var(--teal); background: var(--teal-light); }
+    .tpl-choice-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    @media (max-width: 560px) { .tpl-choice-grid { grid-template-columns: 1fr; } }
+    .tpl-choice {
+      border: 1.5px solid var(--border); border-radius: 12px; padding: 14px;
+      cursor: pointer; transition: all 0.15s; background: #fff; text-align: left;
+    }
+    .tpl-choice:hover { border-color: var(--primary); background: #f8fafc; }
+    .tpl-choice h4 { font-size: 14px; color: var(--primary); margin-bottom: 4px; }
+    .tpl-choice p { font-size: 12px; color: var(--muted); }
+
+    /* Toast */
+    .toast {
+      position: fixed; top: 68px; right: 16px; z-index: 120;
+      background: #0f172a; color: #fff; padding: 10px 14px;
+      border-radius: 10px; font-size: 13px; font-weight: 600;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+    }
+
+    @media print {
+      .navbar, .cloud-bar, .timer-bar, .no-print { display: none !important; }
+      body { background: #fff; padding: 0; }
+      .card { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header class="navbar">
+    <div class="nav-left">
+      <button id="btn-back-main" class="btn btn-outline btn-sm hidden" onclick="goBackToMainApp()">← 回助手</button>
+      <div class="brand">
+        <div class="brand-icon">📓</div>
+        <span>PTC 個人實驗紀錄本</span>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="openNotebookModal()">📂 開啟紀錄本</button>
+      <button class="btn btn-primary btn-sm" onclick="openNewModal()">＋ 新增紀錄本</button>
+    </div>
+    <div class="nav-right">
+      <span id="sync-status" class="sync-pill">🟢 本機已即時同步</span>
+      <button class="btn btn-teal btn-sm" onclick="exportCurrentXlsxLocal()" title="下載成 Excel 檔到電腦/手機">⬇️ 下載 .xlsx</button>
+      <button class="btn btn-outline btn-sm" onclick="window.print()">🖨️ 列印</button>
+      <button class="btn btn-outline btn-sm" onclick="openSettingsModal()" title="設定 Google Client ID 與返回網址">⚙️</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Google Drive Cloud Bar -->
+    <section class="cloud-bar">
+      <div class="cloud-info" id="cloud-status-text">
+        <strong>☁️ Google 雲端 Excel 同步（未登入）</strong><br>
+        登入你的 Google 帳號後，紀錄本將自動存成 <code>.xlsx</code> Excel 檔至你個人雲端的 <strong>PTC_個人實驗紀錄本</strong> 資料夾，並可隨時讀取雲端檔案繼續編輯。
+      </div>
+      <div class="cloud-actions">
+        <button id="btn-google-login" class="btn btn-google" onclick="handleGoogleSignIn()">
+          🔐 登入 Google 帳號
+        </button>
+        <button id="btn-drive-save" class="btn btn-primary hidden" onclick="saveCurrentToDrive(true)">
+          ☁️ 存成 Excel 至雲端
+        </button>
+        <button id="btn-drive-load" class="btn btn-outline hidden" onclick="openNotebookModal(true)">
+          📥 讀取雲端 Excel
+        </button>
+        <button id="btn-google-logout" class="btn btn-outline btn-sm hidden" onclick="handleGoogleSignOut()">
+          登出
+        </button>
+      </div>
+    </section>
+
+    <!-- Active Notebook Meta Card -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <span id="nb-tpl-icon">🏭</span>
+          <span id="nb-tpl-label">生產測試紀錄本</span>
+          <span id="nb-drive-badge" class="tag tag-info hidden">☁️ 已連結雲端 .xlsx</span>
+        </div>
+        <div style="font-size:12px;color:var(--muted);" id="nb-filename-preview">檔名：未命名.xlsx</div>
+      </div>
+      <div class="grid-4">
+        <div class="field">
+          <label>實驗紀錄本標題（亦為雲端 Excel 檔名）*</label>
+          <input id="meta-title" class="input" placeholder="例如：20261204_BL21酵素表現測試" oninput="updateMeta('title', this.value)" />
+        </div>
+        <div class="field">
+          <label>實驗日期</label>
+          <input id="meta-date" type="date" class="input" oninput="updateMeta('date', this.value)" />
+        </div>
+        <div class="field">
+          <label>實驗者</label>
+          <input id="meta-operator" class="input" placeholder="姓名" oninput="updateMeta('operator', this.value)" />
+        </div>
+        <div class="field">
+          <label>專案 / 標籤</label>
+          <input id="meta-project" class="input" placeholder="例如：表現純化 / Clone" oninput="updateMeta('project', this.value)" />
+        </div>
+      </div>
+      <div class="field" style="margin-top:10px;">
+        <label>實驗目的與總備註</label>
+        <textarea id="meta-notes" rows="2" class="input" placeholder="記錄本次實驗目的、培養條件或異常觀察..." oninput="updateMeta('notes', this.value)"></textarea>
+      </div>
+    </section>
+
+    <!-- Dynamic Template Body -->
+    <div id="template-container"></div>
+
+    <!-- Photos Section -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">📷 實驗照片附件（菌落盤 / 電泳膠圖）</div>
+        <div class="no-print">
+          <input id="photo-input" type="file" accept="image/*" multiple class="hidden" onchange="handlePhotoUpload(event)" />
+          <button class="btn btn-outline btn-sm" onclick="document.getElementById('photo-input').click()">＋ 上傳 / 拍照</button>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);">照片會自動壓縮並隨紀錄本封裝儲存於 Excel 的系統資料頁中，從雲端重新讀取時會完整還原。</div>
+      <div id="photo-grid" class="photo-grid"></div>
+    </section>
+  </main>
+
+  <!-- Floating Timer -->
+  <div id="timer-bar" class="timer-bar hidden">
+    <span id="timer-label">計時中</span>
+    <span id="timer-digits" class="timer-digits">00:00</span>
+    <button class="btn btn-xs btn-teal" id="timer-toggle-btn" onclick="toggleTimerPause()">暫停</button>
+    <button class="btn btn-xs btn-danger" onclick="stopTimer()">關閉</button>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Modal: Open / Manage Notebooks (Local + Google Drive .xlsx) -->
+  <div id="modal-open" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal('modal-open')">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">📂 開啟與管理紀錄本</div>
+        <button class="btn btn-outline btn-xs" onclick="closeModal('modal-open')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+          <input id="nb-search" class="input" style="flex:1;min-width:180px;" placeholder="搜尋本機或雲端紀錄本..." oninput="renderNotebookList()" />
+          <button class="btn btn-outline btn-sm" onclick="document.getElementById('import-xlsx-input').click()">📤 匯入本機 .xlsx</button>
+          <input id="import-xlsx-input" type="file" accept=".xlsx" class="hidden" onchange="handleLocalXlsxImport(event)" />
+        </div>
+
+        <!-- Google Drive Files Section -->
+        <div id="drive-list-section" class="hidden" style="margin-bottom:16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <strong style="font-size:13px;color:var(--primary);">☁️ 我的 Google 雲端硬碟（PTC_個人實驗紀錄本/*.xlsx）</strong>
+            <button class="btn btn-outline btn-xs" onclick="refreshDriveFileList()">🔄 重新整理雲端</button>
+          </div>
+          <div id="drive-files-container" style="font-size:12px;color:var(--muted);">載入中...</div>
+        </div>
+
+        <!-- Local Storage Files Section -->
+        <div>
+          <strong style="font-size:13px;color:var(--text);display:block;margin-bottom:8px;">💾 本機快取紀錄本（防閃退自動保存）</strong>
+          <div id="local-nb-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: New Notebook -->
+  <div id="modal-new" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal('modal-new')">
+    <div class="modal" style="max-width:560px;">
+      <div class="modal-header">
+        <div class="modal-title">＋ 新增實驗紀錄本（選擇範本）</div>
+        <button class="btn btn-outline btn-xs" onclick="closeModal('modal-new')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="tpl-choice-grid">
+          <button class="tpl-choice" onclick="createNewNotebook('transformation')">
+            <h4>🧬 大腸桿菌轉型</h4>
+            <p>支援多菌株、自製/商用模式切換、DH5α/BL21 條件高亮與 OD₅₅₀ 轉養自動計算。</p>
+          </button>
+          <button class="tpl-choice" onclick="createNewNotebook('plasmid')">
+            <h4>💍 抽質體 (FavorPrep)</h4>
+            <p>14 步驟完整 SOP、FAPD2 防呆警示與多菌株 NanoDrop 總產量/純度判定。</p>
+          </button>
+          <button class="tpl-choice" onclick="createNewNotebook('chromosome')">
+            <h4>🧵 抽染色體 (Chromosome)</h4>
+            <p>支援多菌株各自標註革蘭氏陰/陽性、Lysozyme 配方與 200 µL 洗脫定量表。</p>
+          </button>
+          <button class="tpl-choice" onclick="createNewNotebook('production')">
+            <h4>🏭 生產測試紀錄本</h4>
+            <p>多菌株收菌 OD₅₅₀=20 稀釋、BIO-RAD (預設 y=0.8808x+0.0601) 與 SDS-PAGE 紀錄。</p>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Settings (Google Client ID & Main App URL) -->
+  <div id="modal-settings" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal('modal-settings')">
+    <div class="modal" style="max-width:520px;">
+      <div class="modal-header">
+        <div class="modal-title">⚙️ 雲端與系統串接設定</div>
+        <button class="btn btn-outline btn-xs" onclick="closeModal('modal-settings')">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="field">
+          <label>Google OAuth Client ID（用於登入並讀寫個人 Google 雲端 Excel）</label>
+          <input id="cfg-client-id" class="input" placeholder="xxxx-xxxx.apps.googleusercontent.com" />
+          <div style="font-size:11px;color:var(--muted);margin-top:4px;">也可直接寫死在 index.html 頂部的 <code>DEFAULT_GOOGLE_CLIENT_ID</code> 變數，全實驗室免手動設定。</div>
+        </div>
+        <div class="field">
+          <label>PTC 實驗室助手網址（選填，設定後左上角顯示「← 回助手」按鈕）</label>
+          <input id="cfg-main-url" class="input" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div class="field">
+          <label>雲端硬碟儲存資料夾名稱</label>
+          <input id="cfg-folder-name" class="input" value="PTC_個人實驗紀錄本" />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+          <button class="btn btn-outline" onclick="closeModal('modal-settings')">取消</button>
+          <button class="btn btn-primary" onclick="saveSettings()">儲存設定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+// ============================================================================
+// 🔧 一次性部署設定區（建議填好後再上傳到 GitHub Pages，實驗室成員即可直接登入）
+// ============================================================================
+const DEFAULT_GOOGLE_CLIENT_ID = '請貼上你的_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
+const DEFAULT_MAIN_APP_URL     = ''; // 可貼上你的 PTC實驗室助手 Apps Script 網址
+const DEFAULT_DRIVE_FOLDER     = 'PTC_個人實驗紀錄本';
+const DRIVE_SCOPE              = 'https://www.googleapis.com/auth/drive.file';
+const STORAGE_KEY_NBS          = 'ptc_nb_v2_notebooks';
+const STORAGE_KEY_ACTIVE       = 'ptc_nb_v2_active_id';
+const STORAGE_KEY_CFG          = 'ptc_nb_v2_config';
+
+// ============================================================================
+// 📋 四大實驗範本定義（完全對應實驗室 SOP）
+// ============================================================================
+const TEMPLATES = {
+  transformation: {
+    icon: '🧬',
+    label: '大腸桿菌轉型',
+    stepsSelf: [
+      { id: 't1', text: '1. 劃盤：從 -80°C 菌庫取出菌種，以竹籤沾菌在 LB 盤劃四區，放入烘箱培養隔天收盤置 4°C。', note: '大腸桿菌 → 30°C 培養 14~16 小時（DH5α：37°C）' },
+      { id: 't2', text: '2. 養菌：5 mL 液態 LB 加入三角玻璃瓶，沾單一菌落培養隔天，稀釋 10 倍測 OD₅₅₀。' },
+      { id: 't3', text: '3. 轉養：5 mL 液態 LB 加入上方計算出的原液量，烘箱培養 60 分鐘，測 OD₅₅₀ = 0.3~0.5。', note: 'DH5α → 1 小時 15 分鐘 (75 min)｜BL21 → 55 分鐘', timers: [{label:'DH5α 75分', sec:4500}, {label:'BL21 55分', sec:3300}, {label:'一般 60分', sec:3600}] },
+      { id: 't4_1', text: '4-(1) Competent cell：取 3 mL 菌液至玻璃試管，插冰上放 4°C 冰箱 10 分鐘。', timers: [{label:'冰浴 10分', sec:600}] },
+      { id: 't4_2', text: '4-(2) 香菇離心 2 分鐘（如未有沉澱物，插冰上 2 分鐘再離心 1 分鐘）。', timers: [{label:'離心 2分', sec:120}] },
+      { id: 't4_3', text: '4-(3) 去除上清，加 2 mL 0.1 M MgCl₂，手動 vortex，間隔插冰上。' },
+      { id: 't4_4', text: '4-(4) 香菇離心 2 分鐘。', timers: [{label:'離心 2分', sec:120}] },
+      { id: 't4_5', text: '4-(5) 去除上清，加 1.5 mL 0.05 M CaCl₂，手動 vortex，間隔插冰上。' },
+      { id: 't4_6', text: '4-(6) 放 4°C 冰箱 20 分鐘，香菇離心 2 分鐘。', timers: [{label:'4°C 20分', sec:1200}, {label:'離心 2分', sec:120}] },
+      { id: 't4_7', text: '4-(7) 去除上清，加 200 µL 0.05 M CaCl₂，手動 vortex，間隔插冰上。' },
+      { id: 't4_8', text: '4-(8) 插冰上放 4°C 冰箱，直到使用。' },
+      { id: 't5_1', text: '5-(1) 轉型(一般)：取 100 µL competent cell 於玻璃試管，加入 0.5 µL plasmid 或 ligation 產物全加。' },
+      { id: 't5_2', text: '5-(2) 插冰上放 4°C 冰箱 30 分鐘。', timers: [{label:'冰浴 30分', sec:1800}] },
+      { id: 't5_3', text: '5-(3) 放小水浴槽 42°C 熱休克 2 分鐘。', timers: [{label:'42°C 2分', sec:120}] },
+      { id: 't5_4', text: '5-(4) 插冰上 2 分鐘，加入 1 mL LB，37°C 培養 2 小時（每半小時搖一次）。', timers: [{label:'冰上 2分', sec:120}, {label:'復甦 30分', sec:1800}, {label:'復甦 2小時', sec:7200}] },
+      { id: 't5_5', text: '5-(5) 轉型質體取 50 µL 塗盤；轉型建構質體時離心 2 分鐘，倒上清全塗。', timers: [{label:'離心 2分', sec:120}] }
+    ],
+    stepsCommercial: [
+      { id: 'c1', text: '6-(1) 從 -80°C 冰箱取出商用 competent cell，插冰上退冰。' },
+      { id: 'c2', text: '6-(2) 加入 0.5 µL plasmid 或 ligation 產物全加。' },
+      { id: 'c3', text: '6-(3) 插冰上放 4°C 冰箱 6 分鐘。', timers: [{label:'冰浴 6分', sec:360}] },
+      { id: 'c4', text: '6-(4) 放小水浴槽 42°C、50 秒。', timers: [{label:'42°C 50秒', sec:50}] },
+      { id: 'c5', text: '6-(5) 加入 0.5 mL LB、37°C、2 小時（搖晃培養）後塗盤。', timers: [{label:'復甦 2小時', sec:7200}] }
+    ]
+  },
+  plasmid: {
+    icon: '💍',
+    label: '抽質體 (FavorPrep Mini Kit)',
+    steps: [
+      { id: 'p1', text: '1. 取 1 mL 菌液到離心管中。' },
+      { id: 'p2', text: '2. 離心 3 分鐘使細菌沉降，將上清完全抽出後丟棄。', timers: [{label:'離心 3分', sec:180}] },
+      { id: 'p3', text: '3. 加入 200 µL FAPD1 Buffer（已加入 RNase A）到菌體中，並完全回溶。', note: '確認完全回溶至看不到菌體沉澱。' },
+      { id: 'p4', text: '4. 加入 200 µL FAPD2 Buffer，慢慢反覆翻轉分解細胞，置室溫 2 分鐘。', warn: '⚠️ 禁止震盪（會使基因 DNA 斷裂）！Buffer 1 ~ Buffer 2 總過程不可超過 5 分鐘！', timers: [{label:'室溫 2分', sec:120}] },
+      { id: 'p5', text: '5. 加入 300 µL FAPD3 Buffer 後立即搖晃避免沉澱。' },
+      { id: 'p6', text: '6. 全速離心 10 分鐘；同時將 FAPD 管柱置於收集管，並將 Elution Buffer 放 70°C 預熱。', timers: [{label:'全速 10分', sec:600}] },
+      { id: 'p7', text: '7. 小心取出 600 µL 上清液至 FAPD 管柱離心 1 分鐘，丟棄下層液體並裝回。', warn: '⚠️ 不要取到任何白色菌體。', timers: [{label:'離心 1分', sec:60}] },
+      { id: 'p8', text: '8. 加入 400 µL W1 Buffer 到管柱，放室溫 2 分鐘，離心 1 分鐘，丟棄下層液體。', timers: [{label:'室溫 2分', sec:120}, {label:'離心 1分', sec:60}] },
+      { id: 'p9', text: '9. 加入 600 µL Wash Buffer（確認已加 96~100% 乙醇），離心 1 分鐘，丟棄下層液體。', timers: [{label:'離心 1分', sec:60}] },
+      { id: 'p10', text: '10. 再空離 5 分鐘使管柱乾燥（完全移除殘餘乙醇避免抑制酵素反應）。', timers: [{label:'空離 5分', sec:300}] },
+      { id: 'p11', text: '11. 將 FAPD 管柱移至新的 1.5 mL 離心管。' },
+      { id: 'p12', text: '12. 加入 60 µL 預熱 Elution Buffer 於膜中心，靜置 4 分鐘。', timers: [{label:'靜置 4分', sec:240}] },
+      { id: 'p13', text: '13. 離心 4 分鐘洗出質體 DNA，儲存於 4°C 或 -20°C。', timers: [{label:'洗脫 4分', sec:240}] }
+    ]
+  },
+  chromosome: {
+    icon: '🧵',
+    label: '抽染色體 (Chromosome)',
+    steps: [
+      { id: 'ch1', text: 'Step 1 樣品製備：取 1.5 mL 菌液最高轉速離心 1 min，去上清。', note: '陰性菌 (E. coli)：加 200 µL FATG buffer 回溶，室溫 5 min。\n陽性菌 (B. subtilis)：加 200 µL Lysozyme buffer (20 mg/mL lysozyme, 20 mM Tris-HCl, 2 mM EDTA, 1% Triton X-100 pH 8.0) 回溶，室溫 10 min（每 2~3 min 搖勻）。', timers: [{label:'離心 1分', sec:60}, {label:'陰性 5分', sec:300}, {label:'陽性 10分', sec:600}] },
+      { id: 'ch2_1', text: 'Step 2-(1) 細胞裂解：加 200 µL FABG buffer，vortex 5 sec，70°C 反應 10 min（每 3 min 搖勻），取出室溫冷卻。', warn: '🔥 同時將 Elution Buffer 置於 70°C 預熱！', timers: [{label:'70°C 10分', sec:600}] },
+      { id: 'ch2_2', text: 'Step 2-(2) 加 5 µL (10 mg/mL) RNase A，vortex，室溫靜置 5 min。', timers: [{label:'室溫 5分', sec:300}] },
+      { id: 'ch3', text: 'Step 3 黏合：加 200 µL 絕對酒精搖晃 10 sec（有塊狀用 pipette 沖散），移至 FABG Column 最高轉速離心 5 min，換新收集管。', timers: [{label:'離心 5分', sec:300}] },
+      { id: 'ch4_1', text: 'Step 4-(1) 清洗：加 400 µL W1 buffer，最高轉速離心 1 min。', timers: [{label:'離心 1分', sec:60}] },
+      { id: 'ch4_2', text: 'Step 4-(2) 去液體，加 600 µL Wash buffer，最高轉速離心 1 min。', timers: [{label:'離心 1分', sec:60}] },
+      { id: 'ch4_3', text: 'Step 4-(3) 去液體，空離 5 min。', timers: [{label:'空離 5分', sec:300}] },
+      { id: 'ch5', text: 'Step 5 洗脫：Column 移入新 1.5 mL tube，加 100 µL Elution buffer 室溫 3 min → 離心 1 min；再加 100 µL 室溫 3 min → 離心 1 min（總體積 200 µL）。', timers: [{label:'靜置 3分', sec:180}, {label:'離心 1分', sec:60}] }
+    ]
+  },
+  production: {
+    icon: '🏭',
+    label: '生產測試紀錄本',
+    steps: [
+      { id: 'pr1', text: '收菌 1~3：稀釋菌液測 OD₅₅₀ → 倒離心管 (±1 g) 4°C 離心 10 min（插冰上）→ 倒掉並用 200 µL pipette 吸乾殘餘上清。', timers: [{label:'4°C 離心 10分', sec:600}] },
+      { id: 'pr2', text: '收菌 4~5：取 1 mL 100 mM Sodium phosphate (pH 7.0) 回溶 (Vortex) → 測 OD₅₅₀ 後依上方表格稀釋至 OD₅₅₀ = 20、1 mL。' },
+      { id: 'pr3', text: '收菌 6~8：超音波破菌 → 4°C 離心 10 min（插冰上）→ 將上清 (SU) 及菌體 (Pellet) 分裝於兩管 tube。', timers: [{label:'4°C 離心 10分', sec:600}] },
+      { id: 'pr_su', text: '上清 SU：取 40 µL 上清 + 10 µL 5X Sample Buffer (Vortex) → 乾浴 95°C、5 min。', timers: [{label:'95°C 5分', sec:300}] },
+      { id: 'pr_pel', text: '菌體 Pellet：加 100 µL 2% SDS 抽吸回溶 → 100°C 10 min → 桌上型離心 10 min → 取 40 µL 上清 + 10 µL 5X Sample Buffer → 95°C 5 min。', timers: [{label:'100°C 10分', sec:600}, {label:'離心 10分', sec:600}, {label:'95°C 5分', sec:300}] },
+      { id: 'pr_bio', text: '蛋白質定量：BIO-RAD 試劑以 MQ 水稀釋 5 倍；上清以 0.1 M Sodium phosphate pH 7.0 稀釋 4 倍。1.5 mL 試劑 + 30 µL Blank/Sample → 30°C 乾浴 5 min → 測 OD₅₉₅。', timers: [{label:'30°C 5分', sec:300}] }
+    ]
+  }
+};
+
+// ============================================================================
+// 🧠 全域狀態與防閃退同步引擎
+// ============================================================================
+let STATE = {
+  notebooks: {},
+  activeId: null,
+  config: {
+    clientId: DEFAULT_GOOGLE_CLIENT_ID,
+    mainAppUrl: DEFAULT_MAIN_APP_URL,
+    folderName: DEFAULT_DRIVE_FOLDER
+  }
+};
+
+let GOOGLE_AUTH = {
+  tokenClient: null,
+  accessToken: null,
+  userEmail: null,
+  userName: null,
+  folderId: null,
+  driveFiles: []
+};
+
+let driveAutoSyncTimer = null;
+let countdownTimer = null;
+let countdownRemain = 0;
+let countdownPaused = false;
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function timeHM() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0') + ':' + String(d.getSeconds()).padStart(2,'0');
+}
+function genId() { return 'nb_' + Date.now() + '_' + Math.random().toString(36).slice(2,7); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function sanitizeFilename(name) {
+  const clean = (name || '實驗紀錄本').replace(/[\\/:*?"<>|]/g, '_').trim();
+  return clean.endsWith('.xlsx') ? clean : clean + '.xlsx';
+}
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.add('hidden'), 3200);
+}
+
+function makeDefaultNotebook(type) {
+  const id = genId();
+  const date = todayStr();
+  const base = {
+    id,
+    type,
+    title: `${date.replace(/-/g,'')}_${TEMPLATES[type].label}`,
+    date,
+    operator: '',
+    project: '',
+    notes: '',
+    checks: {},
+    photos: [],
+    driveFileId: null,
+    updatedAt: new Date().toISOString()
+  };
+  if (type === 'transformation') {
+    base.mode = 'self';
+    base.strains = [
+      { name: '樣品 1', host: 'DH5α', dna: 'pET28a', od10x: '', odPost: '', note: '' },
+      { name: '樣品 2', host: 'BL21', dna: 'Ligation', od10x: '', odPost: '', note: '' }
+    ];
+  } else if (type === 'plasmid') {
+    base.strains = [
+      { name: 'Clone #1', conc: '', vol: 60, a260_280: '', a260_230: '', storage: '-20°C', note: '' },
+      { name: 'Clone #2', conc: '', vol: 60, a260_280: '', a260_230: '', storage: '-20°C', note: '' }
+    ];
+  } else if (type === 'chromosome') {
+    base.strains = [
+      { name: '菌株 #1', gram: '陰性 (E. coli)', conc: '', vol: 200, a260_280: '', a260_230: '', note: '' }
+    ];
+  } else if (type === 'production') {
+    base.strains = [
+      { name: 'BL21-WT', odCult: '', dilCult: 10, odResus: '', dilResus: 10, note: '' },
+      { name: 'BL21-Mut1', odCult: '', dilCult: 10, odResus: '', dilResus: 10, note: '' }
+    ];
+    base.biorad = {
+      slope: 0.8808,
+      intercept: 0.0601,
+      targetUg: 20,
+      sbFactor: 0.8,
+      rows: [
+        { name: 'BL21-WT (SU)', od595: '0.450', dil: 4, note: '' },
+        { name: 'BL21-Mut1 (SU)', od595: '0.680', dil: 4, note: '' }
+      ]
+    };
+    base.sdsLanes = [
+      { lane: 'Lane 1', sample: 'Protein Marker', vol: '5 µL', note: '' },
+      { lane: 'Lane 2', sample: 'BL21-WT (SU)', vol: '', note: '' },
+      { lane: 'Lane 3', sample: 'BL21-WT (Pellet)', vol: '', note: '' }
+    ];
+  }
+  return base;
+}
+
+function getActiveNb() { return STATE.notebooks[STATE.activeId]; }
+
+function loadState() {
+  try {
+    const cfgRaw = localStorage.getItem(STORAGE_KEY_CFG);
+    if (cfgRaw) {
+      const parsed = JSON.parse(cfgRaw);
+      STATE.config = { ...STATE.config, ...parsed };
+      if (!STATE.config.clientId || STATE.config.clientId.includes('請貼上')) {
+        STATE.config.clientId = DEFAULT_GOOGLE_CLIENT_ID;
+      }
+    }
+    const nbsRaw = localStorage.getItem(STORAGE_KEY_NBS);
+    if (nbsRaw) STATE.notebooks = JSON.parse(nbsRaw);
+    STATE.activeId = localStorage.getItem(STORAGE_KEY_ACTIVE);
+  } catch (e) { console.error(e); }
+
+  if (!STATE.activeId || !STATE.notebooks[STATE.activeId]) {
+    const keys = Object.keys(STATE.notebooks);
+    if (keys.length) {
+      STATE.activeId = keys[0];
+    } else {
+      const first = makeDefaultNotebook('production');
+      STATE.notebooks[first.id] = first;
+      STATE.activeId = first.id;
+    }
+  }
+  updateMainAppBackBtn();
+}
+
+function persistLocal(scheduleDrive = true) {
+  const nb = getActiveNb();
+  if (nb) nb.updatedAt = new Date().toISOString();
+  try {
+    localStorage.setItem(STORAGE_KEY_NBS, JSON.stringify(STATE.notebooks));
+    localStorage.setItem(STORAGE_KEY_ACTIVE, STATE.activeId || '');
+  } catch (e) {
+    setSyncBadge('error', '⚠️ 本機空間已滿（請減少照片）');
+    return;
+  }
+  setSyncBadge('ok', `🟢 本機已同步 (${timeHM()})`);
+
+  if (scheduleDrive && GOOGLE_AUTH.accessToken) {
+    clearTimeout(driveAutoSyncTimer);
+    setSyncBadge('syncing', '⏳ 等待自動同步雲端 Excel...');
+    driveAutoSyncTimer = setTimeout(() => {
+      saveCurrentToDrive(false);
+    }, 3500);
+  }
+}
+
+function setSyncBadge(mode, text) {
+  const el = document.getElementById('sync-status');
+  el.className = 'sync-pill' + (mode === 'syncing' ? ' syncing' : mode === 'error' ? ' error' : '');
+  el.textContent = text;
+}
+
+window.addEventListener('beforeunload', () => persistLocal(false));
+document.addEventListener('visibilitychange', () => { if (document.hidden) persistLocal(false); });
+
+// ============================================================================
+// 📊 SheetJS Excel (.xlsx) 雙向建構與解析引擎（含 100% 狀態無損還原）
+// ============================================================================
+function buildWorkbookFromNotebook(nb) {
+  const wb = XLSX.utils.book_new();
+  const tpl = TEMPLATES[nb.type];
+
+  // Sheet 1: 實驗總覽與 SOP
+  const overviewRows = [
+    ['PTC 個人實驗紀錄本', tpl.label],
+    ['紀錄本標題', nb.title || ''],
+    ['實驗日期', nb.date || ''],
+    ['實驗者', nb.operator || ''],
+    ['專案 / 標籤', nb.project || ''],
+    ['實驗目的與備註', nb.notes || ''],
+    ['最後更新時間', nb.updatedAt || ''],
+    [],
+    ['SOP 步驟確認', '步驟內容', '備註/警示']
+  ];
+  let steps = [];
+  if (nb.type === 'transformation') {
+    overviewRows.splice(2, 0, ['轉型模式', nb.mode === 'commercial' ? '商用 Competent Cell' : '自製 Competent Cell']);
+    steps = nb.mode === 'commercial' ? tpl.stepsCommercial : tpl.stepsSelf;
+  } else {
+    steps = tpl.steps;
+  }
+  steps.forEach(s => {
+    overviewRows.push([nb.checks && nb.checks[s.id] ? '☑ 已完成' : '☐ 未完成', s.text, s.warn || s.note || '']);
+  });
+  const ws1 = XLSX.utils.aoa_to_sheet(overviewRows);
+  ws1['!cols'] = [{ wch: 18 }, { wch: 68 }, { wch: 42 }];
+  XLSX.utils.book_append_sheet(wb, ws1, '實驗總覽與SOP');
+
+  // Sheet 2: 多菌株數據表
+  if (nb.type === 'transformation') {
+    const rows = [['菌株/樣品', '宿主菌', '質體/DNA', '稀釋10x OD550', '原始 OD550', '轉養應加原液 (µL)', '轉養應加原液 (mL)', '轉養後實測 OD550', '達標判定', '備註']];
+    (nb.strains || []).forEach(r => {
+      const d10 = parseFloat(r.od10x);
+      const orig = !isNaN(d10) && d10 > 0 ? +(d10 * 10).toFixed(3) : '';
+      const volMl = orig ? +(0.5 / orig).toFixed(4) : '';
+      const volUl = orig ? +(volMl * 1000).toFixed(1) : '';
+      const post = parseFloat(r.odPost);
+      const status = isNaN(post) ? '' : (post >= 0.3 && post <= 0.5 ? '達標 (0.3~0.5)' : (post < 0.3 ? '偏低' : '偏高'));
+      rows.push([r.name, r.host, r.dna, r.od10x, orig, volUl, volMl, r.odPost, status, r.note]);
+    });
+    const ws2 = XLSX.utils.aoa_to_sheet(rows);
+    ws2['!cols'] = [{wch:16},{wch:10},{wch:14},{wch:14},{wch:12},{wch:16},{wch:16},{wch:16},{wch:14},{wch:22}];
+    XLSX.utils.book_append_sheet(wb, ws2, '多菌株轉型數據');
+  } else if (nb.type === 'plasmid' || nb.type === 'chromosome') {
+    const isChr = nb.type === 'chromosome';
+    const headers = isChr
+      ? ['菌株名稱', '革蘭氏屬性', '濃度 (ng/µL)', '洗脫體積 (µL)', '總產量 (µg)', 'A260/280', '純度判定', 'A260/230', '備註']
+      : ['菌株/質體名稱', '濃度 (ng/µL)', '洗脫體積 (µL)', '總產量 (µg)', 'A260/280', '純度判定', 'A260/230', '儲存位置', '備註'];
+    const rows = [headers];
+    (nb.strains || []).forEach(r => {
+      const c = parseFloat(r.conc), v = parseFloat(r.vol);
+      const totalUg = (!isNaN(c) && !isNaN(v)) ? +((c * v) / 1000).toFixed(2) : '';
+      const ratio = parseFloat(r.a260_280);
+      const judge = isNaN(ratio) ? '' : (ratio >= 1.8 && ratio <= 2.0 ? '純度良好' : (ratio < 1.8 ? '蛋白殘留?' : 'RNA殘留?'));
+      if (isChr) rows.push([r.name, r.gram, r.conc, r.vol, totalUg, r.a260_280, judge, r.a260_230, r.note]);
+      else rows.push([r.name, r.conc, r.vol, totalUg, r.a260_280, judge, r.a260_230, r.storage, r.note]);
+    });
+    const ws2 = XLSX.utils.aoa_to_sheet(rows);
+    ws2['!cols'] = [{wch:18},{wch:16},{wch:14},{wch:14},{wch:12},{wch:12},{wch:12},{wch:12},{wch:22}];
+    XLSX.utils.book_append_sheet(wb, ws2, '多菌株NanoDrop定量');
+  } else if (nb.type === 'production') {
+    const rows = [['菌株名稱', '培養後測值 OD550', '稀釋倍數', '培養原始 OD550', '回溶測值 OD550', '回溶稀釋倍數', '回溶原始 OD550', '取菌液至OD20 (µL)', '補Buffer至1mL (µL)', '備註']];
+    (nb.strains || []).forEach(r => {
+      const c1 = parseFloat(r.odCult), d1 = parseFloat(r.dilCult) || 1;
+      const origCult = !isNaN(c1) ? +(c1 * d1).toFixed(2) : '';
+      const c2 = parseFloat(r.odResus), d2 = parseFloat(r.dilResus) || 1;
+      const origResus = !isNaN(c2) ? +(c2 * d2).toFixed(2) : '';
+      let takeUl = '', bufUl = '';
+      if (origResus && origResus > 0) {
+        const t = (20 / origResus) * 1000;
+        takeUl = +t.toFixed(1);
+        bufUl = +(1000 - t).toFixed(1);
+      }
+      rows.push([r.name, r.odCult, d1, origCult, r.odResus, d2, origResus, takeUl, bufUl, r.note]);
+    });
+    const ws2 = XLSX.utils.aoa_to_sheet(rows);
+    ws2['!cols'] = [{wch:16},{wch:15},{wch:10},{wch:14},{wch:14},{wch:12},{wch:14},{wch:18},{wch:18},{wch:20}];
+    XLSX.utils.book_append_sheet(wb, ws2, '多菌株收菌與稀釋');
+
+    // Sheet 3: BIO-RAD & SDS-PAGE
+    const br = nb.biorad || { slope: 0.8808, intercept: 0.0601, targetUg: 20, sbFactor: 0.8, rows: [] };
+    const s3 = [
+      ['BIO-RAD 蛋白質定量標準曲線', `y = ${br.slope}x + ${br.intercept}`],
+      ['目標 Loading (µg)', br.targetUg, '含 Sample Buffer 係數', br.sbFactor],
+      [],
+      ['樣品名稱', '實測 OD595', '稀釋倍數', '稀釋後濃度 (mg/mL)', '原上清濃度 (mg/mL)', '建議 Loading (µL)', '狀態', '備註']
+    ];
+    (br.rows || []).forEach(row => {
+      const calc = calcBioRadRow(row, br);
+      s3.push([row.name, row.od595, row.dil, calc.dilConcStr, calc.origConcStr, calc.loadUlStr, calc.statusText, row.note || '']);
+    });
+    s3.push([], ['Day 7 SDS-PAGE 電泳配置'], ['Lane', '樣品名稱', 'Loading 體積', '備註']);
+    (nb.sdsLanes || []).forEach(l => s3.push([l.lane, l.sample, l.vol, l.note]));
+    const ws3 = XLSX.utils.aoa_to_sheet(s3);
+    ws3['!cols'] = [{wch:18},{wch:14},{wch:12},{wch:18},{wch:18},{wch:16},{wch:16},{wch:22}];
+    XLSX.utils.book_append_sheet(wb, ws3, 'BIO-RAD與SDS-PAGE');
+  }
+
+  // System Sheet: _PTC_DATA (chunked JSON so round-trip never hits 32767 char limit)
+  const jsonStr = JSON.stringify(nb);
+  const chunkSize = 28000;
+  const dataRows = [['PTC_NOTEBOOK_JSON_V2']];
+  for (let i = 0; i < jsonStr.length; i += chunkSize) {
+    dataRows.push([jsonStr.slice(i, i + chunkSize)]);
+  }
+  const wsData = XLSX.utils.aoa_to_sheet(dataRows);
+  XLSX.utils.book_append_sheet(wb, wsData, '_PTC_DATA');
+
+  // Hide _PTC_DATA sheet in Excel
+  wb.Workbook = wb.Workbook || {};
+  wb.Workbook.Sheets = wb.SheetNames.map(name => ({ name, Hidden: name === '_PTC_DATA' ? 1 : 0 }));
+  return wb;
+}
+
+function parseNotebookFromXlsxArrayBuffer(arrayBuffer, driveFileId = null) {
+  const wb = XLSX.read(arrayBuffer, { type: 'array' });
+  const ws = wb.Sheets['_PTC_DATA'];
+  if (!ws) {
+    throw new Error('此 Excel 檔不包含 PTC 實驗紀錄本系統資料頁 (_PTC_DATA)，無法還原為互動紀錄本。');
+  }
+  const aoa = XLSX.utils.sheet_to_json(ws, { header: 1 });
+  let jsonStr = '';
+  for (let i = 1; i < aoa.length; i++) {
+    if (aoa[i] && aoa[i][0]) jsonStr += String(aoa[i][0]);
+  }
+  const nb = JSON.parse(jsonStr);
+  if (!nb.id) nb.id = genId();
+  if (driveFileId) nb.driveFileId = driveFileId;
+  return nb;
+}
+
+function exportCurrentXlsxLocal() {
+  const nb = getActiveNb();
+  const wb = buildWorkbookFromNotebook(nb);
+  const filename = sanitizeFilename(nb.title);
+  XLSX.writeFile(wb, filename);
+  showToast(`已下載 Excel：${filename}`);
+}
+
+function handleLocalXlsxImport(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const nb = parseNotebookFromXlsxArrayBuffer(e.target.result);
+      STATE.notebooks[nb.id] = nb;
+      STATE.activeId = nb.id;
+      persistLocal(false);
+      renderAll();
+      closeModal('modal-open');
+      showToast(`已匯入紀錄本：${nb.title}`);
+    } catch (err) {
+      alert('匯入失敗：' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+  ev.target.value = '';
+}
+
+// ============================================================================
+// ☁️ Google OAuth 2.0 + Google Drive API (.xlsx 雲端資料夾讀寫)
+// ============================================================================
+function handleGoogleSignIn() {
+  const clientId = (STATE.config.clientId || '').trim();
+  if (!clientId || clientId.includes('請貼上')) {
+    alert('尚未設定 Google OAuth Client ID！\n請點擊右上角「⚙️」貼上你的 Client ID，或依照教學貼入 index.html 頂部。');
+    openSettingsModal();
+    return;
+  }
+  if (!window.google || !google.accounts || !google.accounts.oauth2) {
+    alert('Google 登入元件載入中，請稍候 2 秒再試（若為離線狀態請檢查網路）。');
+    return;
+  }
+  GOOGLE_AUTH.tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: clientId,
+    scope: DRIVE_SCOPE + ' https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile',
+    callback: async (tokenResponse) => {
+      if (tokenResponse.error) {
+        showToast('Google 登入取消或失敗：' + tokenResponse.error);
+        return;
+      }
+      GOOGLE_AUTH.accessToken = tokenResponse.access_token;
+      await onGoogleSignedIn();
+    }
+  });
+  GOOGLE_AUTH.tokenClient.requestAccessToken({ prompt: 'select_account' });
+}
+
+async function onGoogleSignedIn() {
+  try {
+    setSyncBadge('syncing', '⏳ 連線 Google 雲端硬碟...');
+    // 1. Get user profile
+    const uRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+      headers: { Authorization: 'Bearer ' + GOOGLE_AUTH.accessToken }
+    });
+    if (uRes.ok) {
+      const u = await uRes.json();
+      GOOGLE_AUTH.userEmail = u.email;
+      GOOGLE_AUTH.userName = u.name || u.email;
+      const nb = getActiveNb();
+      if (nb && !nb.operator && u.name) {
+        nb.operator = u.name;
+        document.getElementById('meta-operator').value = u.name;
+      }
+    }
+    // 2. Ensure dedicated folder exists
+    GOOGLE_AUTH.folderId = await ensureDriveFolder(STATE.config.folderName || DEFAULT_DRIVE_FOLDER);
+    updateCloudUI();
+    await refreshDriveFileList();
+    setSyncBadge('ok', `☁️ 已連線 (${GOOGLE_AUTH.userName || 'Google'})`);
+    showToast(`歡迎 ${GOOGLE_AUTH.userName || ''}！已連線至個人雲端「${STATE.config.folderName}」`);
+  } catch (err) {
+    console.error(err);
+    setSyncBadge('error', '⚠️ 雲端連線失敗');
+    alert('連線 Google 雲端失敗：' + err.message);
+  }
+}
+
+function handleGoogleSignOut() {
+  if (GOOGLE_AUTH.accessToken && window.google && google.accounts && google.accounts.oauth2) {
+    google.accounts.oauth2.revoke(GOOGLE_AUTH.accessToken);
+  }
+  GOOGLE_AUTH.accessToken = null;
+  GOOGLE_AUTH.userEmail = null;
+  GOOGLE_AUTH.userName = null;
+  GOOGLE_AUTH.folderId = null;
+  GOOGLE_AUTH.driveFiles = [];
+  updateCloudUI();
+  setSyncBadge('ok', '🟢 本機已即時同步');
+  showToast('已登出 Google 帳號');
+}
+
+function updateCloudUI() {
+  const loggedIn = !!GOOGLE_AUTH.accessToken;
+  document.getElementById('btn-google-login').classList.toggle('hidden', loggedIn);
+  document.getElementById('btn-drive-save').classList.toggle('hidden', !loggedIn);
+  document.getElementById('btn-drive-load').classList.toggle('hidden', !loggedIn);
+  document.getElementById('btn-google-logout').classList.toggle('hidden', !loggedIn);
+
+  const infoEl = document.getElementById('cloud-status-text');
+  if (loggedIn) {
+    infoEl.innerHTML = `<strong>☁️ 已登入：${esc(GOOGLE_AUTH.userName || '')} (${esc(GOOGLE_AUTH.userEmail || '')})</strong><br>雲端儲存位置：<code>Google 雲端硬碟 / ${esc(STATE.config.folderName)} / *.xlsx</code>（編輯時會自動防閃退並同步至雲端 Excel）`;
+  } else {
+    infoEl.innerHTML = `<strong>☁️ Google 雲端 Excel 同步（未登入）</strong><br>登入你的 Google 帳號後，紀錄本將自動存成 <code>.xlsx</code> Excel 檔至你個人雲端的 <strong>${esc(STATE.config.folderName)}</strong> 資料夾，並可隨時讀取雲端檔案繼續編輯。`;
+  }
+}
+
+async function ensureDriveFolder(folderName) {
+  const q = encodeURIComponent(`name='${folderName.replace(/'/g,"\\'")}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+    headers: { Authorization: 'Bearer ' + GOOGLE_AUTH.accessToken }
+  });
+  if (!res.ok) throw new Error('查詢雲端資料夾失敗 (HTTP ' + res.status + ')');
+  const data = await res.json();
+  if (data.files && data.files.length > 0) return data.files[0].id;
+
+  const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + GOOGLE_AUTH.accessToken,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      name: folderName,
+      mimeType: 'application/vnd.google-apps.folder'
+    })
+  });
+  if (!createRes.ok) throw new Error('建立雲端資料夾失敗');
+  const created = await createRes.json();
+  return created.id;
+}
+
+async function saveCurrentToDrive(showAlertToast = true) {
+  if (!GOOGLE_AUTH.accessToken) {
+    handleGoogleSignIn();
+    return;
+  }
+  const nb = getActiveNb();
+  if (!nb) return;
+  try {
+    setSyncBadge('syncing', '☁️ 正在儲存 Excel 至雲端...');
+    if (!GOOGLE_AUTH.folderId) {
+      GOOGLE_AUTH.folderId = await ensureDriveFolder(STATE.config.folderName || DEFAULT_DRIVE_FOLDER);
+    }
+    const wb = buildWorkbookFromNotebook(nb);
+    const xlsxBytes = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    const filename = sanitizeFilename(nb.title);
+    const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+    const metadata = { name: filename, mimeType };
+    if (!nb.driveFileId) metadata.parents = [GOOGLE_AUTH.folderId];
+
+    const form = new FormData();
+    form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+    form.append('file', new Blob([xlsxBytes], { type: mimeType }));
+
+    const url = nb.driveFileId
+      ? `https://www.googleapis.com/upload/drive/v3/files/${nb.driveFileId}?uploadType=multipart`
+      : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
+    const method = nb.driveFileId ? 'PATCH' : 'POST';
+
+    const res = await fetch(url, {
+      method,
+      headers: { Authorization: 'Bearer ' + GOOGLE_AUTH.accessToken },
+      body: form
+    });
+    if (res.status === 401) {
+      GOOGLE_AUTH.accessToken = null;
+      updateCloudUI();
+      setSyncBadge('error', '⚠️ 登入逾時，請重新登入');
+      return;
+    }
+    if (res.status === 404 && nb.driveFileId) {
+      // File was deleted in Drive; recreate it
+      nb.driveFileId = null;
+      return saveCurrentToDrive(showAlertToast);
+    }
+    if (!res.ok) throw new Error('上傳失敗 HTTP ' + res.status);
+    const saved = await res.json();
+    nb.driveFileId = saved.id;
+    persistLocal(false);
+    document.getElementById('nb-drive-badge').classList.remove('hidden');
+    setSyncBadge('ok', `☁️ 雲端 Excel 已同步 (${timeHM()})`);
+    if (showAlertToast) showToast(`已存成 Excel 至雲端：${filename}`);
+  } catch (err) {
+    console.error(err);
+    setSyncBadge('error', '⚠️ 雲端同步失敗（本機已保留）');
+    if (showAlertToast) alert('儲存至 Google 雲端失敗：' + err.message);
+  }
+}
+
+async function refreshDriveFileList() {
+  if (!GOOGLE_AUTH.accessToken || !GOOGLE_AUTH.folderId) return;
+  const container = document.getElementById('drive-files-container');
+  container.innerHTML = '載入雲端 Excel 清單中...';
+  try {
+    const q = encodeURIComponent(`'${GOOGLE_AUTH.folderId}' in parents and trashed=false`);
+    const url = `https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime,webViewLink)`;
+    const res = await fetch(url, { headers: { Authorization: 'Bearer ' + GOOGLE_AUTH.accessToken } });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    GOOGLE_AUTH.driveFiles = (data.files || []).filter(f => f.name.toLowerCase().endsWith('.xlsx'));
+    renderDriveFileList();
+  } catch (err) {
+    container.innerHTML = `<span style="color:var(--danger);">無法讀取雲端清單：${esc(err.message)}</span>`;
+  }
+}
+
+function renderDriveFileList() {
+  const container = document.getElementById('drive-files-container');
+  const kw = (document.getElementById('nb-search')?.value || '').trim().toLowerCase();
+  const list = GOOGLE_AUTH.driveFiles.filter(f => !kw || f.name.toLowerCase().includes(kw));
+  if (!list.length) {
+    container.innerHTML = '<div style="padding:8px;background:#f8fafc;border-radius:8px;">雲端資料夾內尚無 .xlsx 實驗紀錄本。</div>';
+    return;
+  }
+  container.innerHTML = list.map(f => {
+    const mod = f.modifiedTime ? new Date(f.modifiedTime).toLocaleString('zh-TW', {hour12:false}) : '';
+    return `
+      <div class="nb-item">
+        <div>
+          <div style="font-weight:800;font-size:13px;color:var(--primary);">📗 ${esc(f.name)}</div>
+          <div style="font-size:11px;color:var(--muted);">雲端修改時間：${esc(mod)}</div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-primary btn-xs" onclick="loadNotebookFromDrive('${f.id}', '${esc(f.name)}')">📥 讀取編輯</button>
+          ${f.webViewLink ? `<a class="btn btn-outline btn-xs" href="${esc(f.webViewLink)}" target="_blank" style="text-decoration:none;">🔗 雲端檢視</a>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+async function loadNotebookFromDrive(fileId, fileName) {
+  try {
+    setSyncBadge('syncing', '📥 正在從雲端讀取 Excel...');
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+      headers: { Authorization: 'Bearer ' + GOOGLE_AUTH.accessToken }
+    });
+    if (!res.ok) throw new Error('下載失敗 HTTP ' + res.status);
+    const buf = await res.arrayBuffer();
+    const nb = parseNotebookFromXlsxArrayBuffer(buf, fileId);
+    STATE.notebooks[nb.id] = nb;
+    STATE.activeId = nb.id;
+    persistLocal(false);
+    renderAll();
+    closeModal('modal-open');
+    setSyncBadge('ok', `☁️ 已從雲端載入 (${timeHM()})`);
+    showToast(`已讀取雲端 Excel：${fileName}`);
+  } catch (err) {
+    setSyncBadge('error', '⚠️ 讀取失敗');
+    alert('讀取雲端 Excel 失敗：' + err.message);
+  }
+}
+
+// ============================================================================
+// 🎨 畫面渲染邏輯（四大範本多菌株互動介面）
+// ============================================================================
+function renderAll() {
+  const nb = getActiveNb();
+  if (!nb) return;
+  const tpl = TEMPLATES[nb.type];
+  document.getElementById('nb-tpl-icon').textContent = tpl.icon;
+  document.getElementById('nb-tpl-label').textContent = tpl.label;
+  document.getElementById('meta-title').value = nb.title || '';
+  document.getElementById('meta-date').value = nb.date || '';
+  document.getElementById('meta-operator').value = nb.operator || '';
+  document.getElementById('meta-project').value = nb.project || '';
+  document.getElementById('meta-notes').value = nb.notes || '';
+  document.getElementById('nb-filename-preview').textContent = '雲端檔名：' + sanitizeFilename(nb.title);
+  document.getElementById('nb-drive-badge').classList.toggle('hidden', !nb.driveFileId);
+
+  const container = document.getElementById('template-container');
+  if (nb.type === 'transformation') container.innerHTML = renderTransformation(nb);
+  else if (nb.type === 'plasmid') container.innerHTML = renderPlasmid(nb);
+  else if (nb.type === 'chromosome') container.innerHTML = renderChromosome(nb);
+  else if (nb.type === 'production') container.innerHTML = renderProduction(nb);
+
+  renderPhotos(nb);
+}
+
+function updateMeta(field, val) {
+  const nb = getActiveNb();
+  nb[field] = val;
+  if (field === 'title') {
+    document.getElementById('nb-filename-preview').textContent = '雲端檔名：' + sanitizeFilename(val);
+  }
+  persistLocal(true);
+}
+
+function toggleCheck(stepId, checked) {
+  const nb = getActiveNb();
+  nb.checks = nb.checks || {};
+  nb.checks[stepId] = checked;
+  persistLocal(true);
+  renderAll();
+}
+
+function renderSopSection(title, steps, checks) {
+  return `
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">${title}</div>
+      </div>
+      <div class="sop-list">
+        ${steps.map(s => {
+          const done = !!(checks && checks[s.id]);
+          return `
+            <div class="sop-item ${done ? 'done' : ''}">
+              <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleCheck('${s.id}', this.checked)" />
+              <div class="sop-body">
+                <div class="sop-text">${esc(s.text)}</div>
+                ${s.warn ? `<div class="sop-warn">${esc(s.warn)}</div>` : ''}
+                ${s.note ? `<div class="sop-note" style="white-space:pre-line;">💡 ${esc(s.note)}</div>` : ''}
+              </div>
+              <div class="no-print" style="display:flex;gap:4px;flex-wrap:wrap;">
+                ${(s.timers || []).map(t => `<button class="timer-btn" onclick="startTimer('${esc(t.label)}', ${t.sec})">⏱️ ${esc(t.label)}</button>`).join('')}
+              </div>
+            </div>`;
+        }).join('')}
+      </div>
+    </section>`;
+}
+
+// --- 1. 大腸桿菌轉型 ---
+function renderTransformation(nb) {
+  const isCom = nb.mode === 'commercial';
+  const rowsHtml = (nb.strains || []).map((r, i) => {
+    const d10 = parseFloat(r.od10x);
+    const orig = (!isNaN(d10) && d10 > 0) ? (d10 * 10) : null;
+    const volMl = orig ? (0.5 / orig) : null;
+    const volUl = volMl ? (volMl * 1000) : null;
+    const post = parseFloat(r.odPost);
+    let badge = '<span class="tag">-</span>';
+    if (!isNaN(post)) {
+      if (post >= 0.3 && post <= 0.5) badge = '<span class="tag tag-ok">✓ 達標</span>';
+      else if (post < 0.3) badge = '<span class="tag tag-warn">偏低</span>';
+      else badge = '<span class="tag tag-danger">偏高</span>';
+    }
+    return `
+      <tr>
+        <td><input class="input input-sm" value="${esc(r.name)}" oninput="updateStrain(${i},'name',this.value)" /></td>
+        <td>
+          <select class="input input-sm" onchange="updateStrain(${i},'host',this.value)">
+            <option value="DH5α" ${r.host==='DH5α'?'selected':''}>DH5α (37°C/75m)</option>
+            <option value="BL21" ${r.host==='BL21'?'selected':''}>BL21 (30°C/55m)</option>
+            <option value="其他" ${r.host==='其他'?'selected':''}>其他 (30°C/60m)</option>
+          </select>
+        </td>
+        <td><input class="input input-sm" value="${esc(r.dna)}" placeholder="質體/Ligation" oninput="updateStrain(${i},'dna',this.value)" /></td>
+        <td><input class="input input-sm" type="number" step="any" value="${esc(r.od10x)}" placeholder="如 0.42" oninput="updateStrain(${i},'od10x',this.value,true)" /></td>
+        <td class="calc-val">${orig ? orig.toFixed(2) : '-'}</td>
+        <td class="calc-val">${volUl ? `${volUl.toFixed(1)} µL (${volMl.toFixed(3)} mL)` : '-'}</td>
+        <td><input class="input input-sm" type="number" step="any" value="${esc(r.odPost)}" placeholder="0.3~0.5" oninput="updateStrain(${i},'odPost',this.value,true)" /></td>
+        <td>${badge}</td>
+        <td><input class="input input-sm" value="${esc(r.note)}" placeholder="菌落數/備註" oninput="updateStrain(${i},'note',this.value)" /></td>
+        <td class="no-print"><button class="btn btn-danger btn-xs" onclick="removeStrain(${i})">✕</button></td>
+      </tr>`;
+  }).join('');
+
+  const tableCard = `
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">🧬 多菌株轉型與 OD₅₅₀ 轉養計算表</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" class="no-print">
+          <div class="mode-pills">
+            <button class="mode-pill ${!isCom?'active':''}" onclick="setTransMode('self')">🧪 自製 Competent Cell</button>
+            <button class="mode-pill ${isCom?'active':''}" onclick="setTransMode('commercial')">⚡ 商用 Competent Cell</button>
+          </div>
+          <button class="btn btn-primary btn-xs" onclick="addStrain('transformation')">＋ 新增菌株</button>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+        轉養公式：起始 OD = 0.1 → <code>0.1 × 5 mL = 轉養前原始 OD₅₅₀ × 應加原液量 (mL)</code>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>菌株/樣品</th><th>宿主菌</th><th>轉型 DNA</th><th>稀釋10x OD₅₅₀</th><th>原始 OD</th><th>轉養應加原液</th><th>轉養後 OD₅₅₀</th><th>判定</th><th>備註</th><th class="no-print"></th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    </section>`;
+
+  const steps = isCom ? TEMPLATES.transformation.stepsCommercial : TEMPLATES.transformation.stepsSelf;
+  return tableCard + renderSopSection(isCom ? '⚡ 商用 Competent Cell 轉型步驟 (步驟 6)' : '🧪 自製 Competent Cell 與轉型步驟 (步驟 1–5)', steps, nb.checks);
+}
+
+function setTransMode(mode) {
+  getActiveNb().mode = mode;
+  persistLocal(true);
+  renderAll();
+}
+
+// --- 2. 抽質體 ---
+function renderPlasmid(nb) {
+  const rowsHtml = (nb.strains || []).map((r, i) => {
+    const c = parseFloat(r.conc), v = parseFloat(r.vol);
+    const totalUg = (!isNaN(c) && !isNaN(v)) ? ((c * v) / 1000).toFixed(2) : '-';
+    const ratio = parseFloat(r.a260_280);
+    let badge = '<span class="tag">-</span>';
+    if (!isNaN(ratio)) {
+      if (ratio >= 1.8 && ratio <= 2.0) badge = '<span class="tag tag-ok">純度佳</span>';
+      else if (ratio < 1.8) badge = '<span class="tag tag-warn">蛋白?</span>';
+      else badge = '<span class="tag tag-warn">RNA?</span>';
+    }
+    return `
+      <tr>
+        <td><input class="input input-sm" value="${esc(r.name)}" oninput="updateStrain(${i},'name',this.value)" /></td>
+        <td><input class="input input-sm" type="number" step="any" value="${esc(r.conc)}" placeholder="ng/µL" oninput="updateStrain(${i},'conc',this.value,true)" /></td>
+        <td><input class="input input-sm" type="number" step="any" value="${esc(r.vol)}" oninput="updateStrain(${i},'vol',this.value,true)" /></td>
+        <td class="calc-val">${totalUg}</td>
+        <td><input class="input input-sm" type="number" step="any" value="${esc(r.a260_280)}" placeholder="1.8~2.0" oninput="updateStrain(${i},'a260_280',this.value,true)" /></td>
+        <td>${badge}</td>
+        <td><input class="input input-sm" type="number" step="any" value="${esc(r.a260_230)}" placeholder="2.0~2.2" oninput="updateStrain(${i},'a260_230',this.value)" /></td>
+        <td>
+          <select class="input input-sm" onchange="updateStrain(${i},'storage',this.value)">
+            <option value="-20°C" ${r.storage==='-20°C'?'selected':''}>-20°C</option>
+            <option value="4°C" ${r.storage==='4°C'?'selected':''}>4°C</option>
+          </select>
+        </td>
+        <td><input class="input input-sm" value="${esc(r.note)}" oninput="updateStrain(${i},'note',this.value)" /></td>
+        <td class="no-print"><button class="btn btn-danger btn-xs" onclick="removeStrain(${i})">✕</button></td>
+      </tr>`;
+  }).join('');
+
+  const tableCard = `
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">💍 多菌株質體 NanoDrop 定量紀錄表</div>
+        <button class="btn btn-primary btn-xs no-print" onclick="addStrain('plasmid')">＋ 新增質體樣品</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>菌株 / 質體名稱</th><th>濃度 (ng/µL)</th><th>洗脫體積 (µL)</th><th>總產量 (µg)</th><th>A260/280</th><th>判定</th><th>A260/230</th><th>保存</th><th>備註</th><th class="no-print"></th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    </section>`;
+  return tableCard + renderSopSection('📋 FavorPrep™ Plasmid Extraction Mini Kit 步驟', TEMPLATES.plasmid.steps, nb.checks);
+}
+
+// --- 3. 抽染色體 ---
+function renderChromosome(nb) {
+  const rowsHtml = (nb.strains || []).map((r, i) => {
+    const c = parseFloat(r.conc), v = parseFloat(r.vol);
+    const totalUg = (!isNaN(c) && !isNaN(v)) ? ((c * v) / 1000).toFixed(2) : '-';
+    const ratio = parseFloat(r.a260_280);
+    let badge = '<span class="tag">-</span>';
+    if (!isNaN(ratio)) {
+      if (ratio >= 1.8 && ratio <= 2.0) badge = '<span class="tag tag-ok">純度佳</span>';
+      else badge = '<span class="tag tag-warn">留意純度</span>';
+    }
+    return `
+      <tr>
+        <td><input class="input input-sm" value="${esc(r.name)}" oninput="updateStrain(${i},'name',this.value)" /></td>
+        <td>
+          <select class="input input-sm" onchange="updateStrain(${i},'gram',this.value)">
+            <option value="陰性 (E. coli)" ${r.gram==='陰性 (E. coli)'?'selected':''}>陰性 (E. coli)</option>
+            <option value="陽性 (B. subtilis)" ${r.gram==='陽性 (B. subtilis)'?'selected':''}>陽性 (B. subtilis)</option>
+          </select>
+        </td>
+        <td><input class="input input-sm" type="number" step="any" value="${esc(r.conc)}" placeholder="ng/µL" oninput="updateStrain(${i},'conc',this.value,true)" /></td>
+        <td><input class="input input-sm" type="number" step="any" value="${esc(r.vol)}" oninput="updateStrain(${i},'vol',this.value,true)" /></td>
+        <td class="calc-val">${totalUg}</td>
+        <td><input class="input input-sm" type="number" step="any" value="${esc(r.a260_280)}" placeholder="1.8~2.0" oninput="updateStrain(${i},'a260_280',this.value,true)" /></td>
+        <td>${badge}</td>
+        <td><input class="input input-sm" type="number" step="any" value="${esc(r.a260_230)}" oninput="updateStrain(${i},'a260_230',this.value)" /></td>
+        <td><input class="input input-sm" value="${esc(r.note)}" oninput="updateStrain(${i},'note',this.value)" /></td>
+        <td class="no-print"><button class="btn btn-danger btn-xs" onclick="removeStrain(${i})">✕</button></td>
+      </tr>`;
+  }).join('');
+
+  const tableCard = `
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">🧵 多菌株染色體 NanoDrop 定量紀錄表（預設洗脫 200 µL）</div>
+        <button class="btn btn-primary btn-xs no-print" onclick="addStrain('chromosome')">＋ 新增菌株</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>菌株名稱</th><th>革蘭氏屬性</th><th>濃度 (ng/µL)</th><th>洗脫體積 (µL)</th><th>總產量 (µg)</th><th>A260/280</th><th>判定</th><th>A260/230</th><th>備註</th><th class="no-print"></th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    </section>`;
+  return tableCard + renderSopSection('📋 純化 Chromosome 標準步驟', TEMPLATES.chromosome.steps, nb.checks);
+}
+
+// --- 4. 生產測試紀錄本 ---
+function calcBioRadRow(row, br) {
+  const od = parseFloat(row.od595);
+  const dil = parseFloat(row.dil) || 1;
+  const a = parseFloat(br.slope);
+  const b = parseFloat(br.intercept);
+  const target = parseFloat(br.targetUg) || 20;
+  const sb = parseFloat(br.sbFactor) || 0.8;
+
+  if (isNaN(od) || isNaN(a) || a === 0) {
+    return { dilConcStr: '-', origConcStr: '-', loadUlStr: '-', statusTag: '<span class="tag">-</span>', statusText: '' };
+  }
+  const dilConc = (od - b) / a;
+  if (dilConc <= 0) {
+    return {
+      dilConcStr: '≤ 0', origConcStr: '≤ 0', loadUlStr: '-',
+      statusTag: `<span class="tag tag-danger">OD≤截距(${b})</span>`,
+      statusText: `OD≤截距(${b})`
+    };
+  }
+  const origConc = dilConc * dil; // mg/mL = ug/uL
+  const loadUl = target / (origConc * sb);
+  let statusTag = '<span class="tag tag-ok">正常</span>', statusText = '正常';
+  if (od > 1.0) { statusTag = '<span class="tag tag-warn">OD>1.0 建議稀釋</span>'; statusText = 'OD>1.0 建議稀釋'; }
+  return {
+    dilConcStr: dilConc.toFixed(3),
+    origConcStr: origConc.toFixed(3),
+    loadUlStr: loadUl.toFixed(1),
+    statusTag, statusText
+  };
+}
+
+function renderProduction(nb) {
+  const harvestRows = (nb.strains || []).map((r, i) => {
+    const c1 = parseFloat(r.odCult), d1 = parseFloat(r.dilCult) || 1;
+    const orig1 = !isNaN(c1) ? (c1 * d1).toFixed(2) : '-';
+    const c2 = parseFloat(r.odResus), d2 = parseFloat(r.dilResus) || 1;
+    const orig2 = !isNaN(c2) ? (c2 * d2) : null;
+    let takeStr = '-', bufStr = '-';
+    if (orig2 && orig2 > 0) {
+      const t = (20 / orig2) * 1000;
+      takeStr = t > 1000 ? `<span class="tag tag-warn">OD<20 不足</span>` : `${t.toFixed(1)} µL`;
+      bufStr = t > 1000 ? '-' : `${(1000 - t).toFixed(1)} µL`;
+    }
+    return `
+      <tr>
+        <td><input class="input input-sm" value="${esc(r.name)}" oninput="updateStrain(${i},'name',this.value)" /></td>
+        <td><input class="input input-sm" type="number" step="any" value="${esc(r.odCult)}" placeholder="測值" oninput="updateStrain(${i},'odCult',this.value,true)" /></td>
+        <td><input class="input input-sm" type="number" step="any" style="width:65px;" value="${esc(r.dilCult)}" oninput="updateStrain(${i},'dilCult',this.value,true)" /></td>
+        <td class="calc-val">${orig1}</td>
+        <td><input class="input input-sm" type="number" step="any" value="${esc(r.odResus)}" placeholder="回溶測值" oninput="updateStrain(${i},'odResus',this.value,true)" /></td>
+        <td><input class="input input-sm" type="number" step="any" style="width:65px;" value="${esc(r.dilResus)}" oninput="updateStrain(${i},'dilResus',this.value,true)" /></td>
+        <td class="calc-val">${orig2 ? orig2.toFixed(2) : '-'}</td>
+        <td class="calc-val">${takeStr}</td>
+        <td class="calc-val">${bufStr}</td>
+        <td><input class="input input-sm" value="${esc(r.note)}" oninput="updateStrain(${i},'note',this.value)" /></td>
+        <td class="no-print"><button class="btn btn-danger btn-xs" onclick="removeStrain(${i})">✕</button></td>
+      </tr>`;
+  }).join('');
+
+  const br = nb.biorad || { slope: 0.8808, intercept: 0.0601, targetUg: 20, sbFactor: 0.8, rows: [] };
+  const bioRows = (br.rows || []).map((row, i) => {
+    const c = calcBioRadRow(row, br);
+    return `
+      <tr>
+        <td><input class="input input-sm" value="${esc(row.name)}" oninput="updateBioRow(${i},'name',this.value)" /></td>
+        <td><input class="input input-sm" type="number" step="any" value="${esc(row.od595)}" oninput="updateBioRow(${i},'od595',this.value,true)" /></td>
+        <td><input class="input input-sm" type="number" step="any" style="width:65px;" value="${esc(row.dil)}" oninput="updateBioRow(${i},'dil',this.value,true)" /></td>
+        <td class="calc-val">${c.dilConcStr}</td>
+        <td class="calc-val">${c.origConcStr}</td>
+        <td class="calc-val">${c.loadUlStr} µL</td>
+        <td>${c.statusTag}</td>
+        <td><input class="input input-sm" value="${esc(row.note || '')}" oninput="updateBioRow(${i},'note',this.value)" /></td>
+        <td class="no-print"><button class="btn btn-danger btn-xs" onclick="removeBioRow(${i})">✕</button></td>
+      </tr>`;
+  }).join('');
+
+  const laneRows = (nb.sdsLanes || []).map((l, i) => `
+    <tr>
+      <td><input class="input input-sm" style="width:90px;" value="${esc(l.lane)}" oninput="updateLane(${i},'lane',this.value)" /></td>
+      <td><input class="input input-sm" value="${esc(l.sample)}" oninput="updateLane(${i},'sample',this.value)" /></td>
+      <td><input class="input input-sm" style="width:100px;" value="${esc(l.vol)}" placeholder="如 12 µL" oninput="updateLane(${i},'vol',this.value)" /></td>
+      <td><input class="input input-sm" value="${esc(l.note)}" oninput="updateLane(${i},'note',this.value)" /></td>
+      <td class="no-print"><button class="btn btn-danger btn-xs" onclick="removeLane(${i})">✕</button></td>
+    </tr>`).join('');
+
+  return `
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">🧫 1. 多菌株收菌與 OD₅₅₀ = 20 (1 mL) 稀釋計算表</div>
+        <button class="btn btn-primary btn-xs no-print" onclick="addStrain('production')">＋ 新增菌株</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>菌株名稱</th><th>培養 OD₅₅₀</th><th>倍數</th><th>原培養 OD</th><th>回溶 OD₅₅₀</th><th>倍數</th><th>原回溶 OD</th><th>取菌液 (µL)</th><th>補Buffer (µL)</th><th>備註</th><th class="no-print"></th>
+            </tr>
+          </thead>
+          <tbody>${harvestRows}</tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">📊 2. BIO-RAD 蛋白質定量與 SDS-PAGE Loading 計算表</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;" class="no-print">
+          <button class="btn btn-teal btn-xs" onclick="syncHarvestToBioRad()">⬇️ 一鍵帶入上方收菌菌株</button>
+          <button class="btn btn-outline btn-xs" onclick="resetBioRadCurve()">↺ 重設預設曲線</button>
+          <button class="btn btn-primary btn-xs" onclick="addBioRow()">＋ 新增樣品</button>
+        </div>
+      </div>
+      <div class="grid-4" style="background:#f8fafc;padding:10px;border-radius:10px;border:1px solid var(--border);margin-bottom:10px;">
+        <div class="field"><label>斜率 a (預設 0.8808)</label><input class="input input-sm" type="number" step="any" value="${br.slope}" oninput="updateBioParam('slope',this.value)" /></div>
+        <div class="field"><label>截距 b (預設 0.0601)</label><input class="input input-sm" type="number" step="any" value="${br.intercept}" oninput="updateBioParam('intercept',this.value)" /></div>
+        <div class="field"><label>目標 Loading (µg)</label><input class="input input-sm" type="number" step="any" value="${br.targetUg}" oninput="updateBioParam('targetUg',this.value)" /></div>
+        <div class="field"><label>含 5X SB 係數 (40/50=0.8)</label><input class="input input-sm" type="number" step="any" value="${br.sbFactor}" oninput="updateBioParam('sbFactor',this.value)" /></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>樣品名稱</th><th>實測 OD₅₉₅</th><th>稀釋倍數</th><th>稀釋後 (mg/mL)</th><th>原上清 (mg/mL)</th><th>建議 Loading</th><th>狀態</th><th>備註</th><th class="no-print"></th>
+            </tr>
+          </thead>
+          <tbody>${bioRows}</tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">🧪 3. Day 7 SDS-PAGE 電泳配置</div>
+        <button class="btn btn-primary btn-xs no-print" onclick="addLane()">＋ 新增 Lane</button>
+      </div>
+      <div class="table-wrap">
+        <table style="min-width:500px;">
+          <thead><tr><th>Lane</th><th>樣品名稱</th><th>Loading 體積</th><th>備註</th><th class="no-print"></th></tr></thead>
+          <tbody>${laneRows}</tbody>
+        </table>
+      </div>
+    </section>
+
+    ${renderSopSection('📋 大腸桿菌收菌、破菌與定量標準流程', TEMPLATES.production.steps, nb.checks)}
+  `;
+}
+
+// ============================================================================
+// 🔧 表格增刪與更新函式
+// ============================================================================
+function updateStrain(idx, field, val, rerender = false) {
+  const nb = getActiveNb();
+  nb.strains[idx][field] = val;
+  persistLocal(true);
+  if (rerender) renderAll();
+}
+function addStrain(type) {
+  const nb = getActiveNb();
+  const n = (nb.strains || []).length + 1;
+  if (type === 'transformation') nb.strains.push({ name: `樣品 ${n}`, host: 'DH5α', dna: '', od10x: '', odPost: '', note: '' });
+  else if (type === 'plasmid') nb.strains.push({ name: `Clone #${n}`, conc: '', vol: 60, a260_280: '', a260_230: '', storage: '-20°C', note: '' });
+  else if (type === 'chromosome') nb.strains.push({ name: `菌株 #${n}`, gram: '陰性 (E. coli)', conc: '', vol: 200, a260_280: '', a260_230: '', note: '' });
+  else if (type === 'production') nb.strains.push({ name: `菌株 #${n}`, odCult: '', dilCult: 10, odResus: '', dilResus: 10, note: '' });
+  persistLocal(true);
+  renderAll();
+}
+function removeStrain(idx) {
+  const nb = getActiveNb();
+  nb.strains.splice(idx, 1);
+  persistLocal(true);
+  renderAll();
+}
+
+function updateBioParam(key, val) {
+  getActiveNb().biorad[key] = parseFloat(val);
+  persistLocal(true);
+  renderAll();
+}
+function resetBioRadCurve() {
+  const br = getActiveNb().biorad;
+  br.slope = 0.8808; br.intercept = 0.0601; br.targetUg = 20; br.sbFactor = 0.8;
+  persistLocal(true);
+  renderAll();
+  showToast('已重設為 y = 0.8808x + 0.0601');
+}
+function updateBioRow(idx, key, val, rerender = false) {
+  getActiveNb().biorad.rows[idx][key] = val;
+  persistLocal(true);
+  if (rerender) renderAll();
+}
+function addBioRow() {
+  const rows = getActiveNb().biorad.rows;
+  rows.push({ name: `樣品 #${rows.length+1} (SU)`, od595: '', dil: 4, note: '' });
+  persistLocal(true);
+  renderAll();
+}
+function removeBioRow(idx) {
+  getActiveNb().biorad.rows.splice(idx, 1);
+  persistLocal(true);
+  renderAll();
+}
+function syncHarvestToBioRad() {
+  const nb = getActiveNb();
+  nb.biorad.rows = (nb.strains || []).map(s => ({ name: `${s.name} (SU)`, od595: '', dil: 4, note: '' }));
+  nb.sdsLanes = [{ lane: 'Lane 1', sample: 'Protein Marker', vol: '5 µL', note: '' }];
+  let laneIdx = 2;
+  (nb.strains || []).forEach(s => {
+    nb.sdsLanes.push({ lane: `Lane ${laneIdx++}`, sample: `${s.name} (SU)`, vol: '', note: '' });
+    nb.sdsLanes.push({ lane: `Lane ${laneIdx++}`, sample: `${s.name} (Pellet)`, vol: '', note: '' });
+  });
+  persistLocal(true);
+  renderAll();
+  showToast('已同步收菌菌株至 BIO-RAD 與 SDS-PAGE 表格');
+}
+function updateLane(idx, key, val) {
+  getActiveNb().sdsLanes[idx][key] = val;
+  persistLocal(true);
+}
+function addLane() {
+  const lanes = getActiveNb().sdsLanes;
+  lanes.push({ lane: `Lane ${lanes.length+1}`, sample: '', vol: '', note: '' });
+  persistLocal(true);
+  renderAll();
+}
+function removeLane(idx) {
+  getActiveNb().sdsLanes.splice(idx, 1);
+  persistLocal(true);
+  renderAll();
+}
+
+// ============================================================================
+// 📷 圖片壓縮上傳
+// ============================================================================
+function handlePhotoUpload(ev) {
+  const files = Array.from(ev.target.files || []);
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 900;
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+        const nb = getActiveNb();
+        nb.photos = nb.photos || [];
+        nb.photos.push({ dataUrl, caption: file.name.replace(/\.[^.]+$/, '') });
+        persistLocal(true);
+        renderPhotos(nb);
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  ev.target.value = '';
+}
+function renderPhotos(nb) {
+  const grid = document.getElementById('photo-grid');
+  const photos = nb.photos || [];
+  if (!photos.length) { grid.innerHTML = ''; return; }
+  grid.innerHTML = photos.map((p, i) => `
+    <div class="photo-card">
+      <img src="${p.dataUrl}" onclick="window.open(this.src)" />
+      <div class="photo-meta">
+        <input class="input input-sm" value="${esc(p.caption)}" placeholder="圖說" oninput="updatePhotoCaption(${i}, this.value)" />
+        <button class="btn btn-danger btn-xs no-print" onclick="removePhoto(${i})">✕</button>
+      </div>
+    </div>`).join('');
+}
+function updatePhotoCaption(idx, val) {
+  getActiveNb().photos[idx].caption = val;
+  persistLocal(true);
+}
+function removePhoto(idx) {
+  getActiveNb().photos.splice(idx, 1);
+  persistLocal(true);
+  renderPhotos(getActiveNb());
+}
+
+// ============================================================================
+// ⏱️ 倒數計時器
+// ============================================================================
+function startTimer(label, seconds) {
+  clearInterval(countdownTimer);
+  countdownRemain = seconds;
+  countdownPaused = false;
+  document.getElementById('timer-label').textContent = label;
+  document.getElementById('timer-toggle-btn').textContent = '暫停';
+  document.getElementById('timer-bar').classList.remove('hidden');
+  updateTimerDigits();
+  countdownTimer = setInterval(() => {
+    if (countdownPaused) return;
+    countdownRemain--;
+    updateTimerDigits();
+    if (countdownRemain <= 0) {
+      clearInterval(countdownTimer);
+      showToast(`⏰ 計時完成：${label}！`);
+      try { new AudioContext().resume(); } catch(e){}
+      alert(`⏰ 時間到！${label}`);
+    }
+  }, 1000);
+}
+function updateTimerDigits() {
+  const h = Math.floor(countdownRemain / 3600);
+  const m = Math.floor((countdownRemain % 3600) / 60);
+  const s = countdownRemain % 60;
+  const txt = h > 0
+    ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`
+    : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  document.getElementById('timer-digits').textContent = txt;
+}
+function toggleTimerPause() {
+  countdownPaused = !countdownPaused;
+  document.getElementById('timer-toggle-btn').textContent = countdownPaused ? '繼續' : '暫停';
+}
+function stopTimer() {
+  clearInterval(countdownTimer);
+  document.getElementById('timer-bar').classList.add('hidden');
+}
+
+// ============================================================================
+// 📂 紀錄本管理與設定視窗
+// ============================================================================
+function openNotebookModal(focusDrive = false) {
+  document.getElementById('modal-open').classList.remove('hidden');
+  const driveSec = document.getElementById('drive-list-section');
+  if (GOOGLE_AUTH.accessToken) {
+    driveSec.classList.remove('hidden');
+    if (focusDrive || !GOOGLE_AUTH.driveFiles.length) refreshDriveFileList();
+    else renderDriveFileList();
+  } else {
+    driveSec.classList.add('hidden');
+  }
+  renderNotebookList();
+}
+
+function renderNotebookList() {
+  const kw = (document.getElementById('nb-search')?.value || '').trim().toLowerCase();
+  if (GOOGLE_AUTH.accessToken) renderDriveFileList();
+
+  const listEl = document.getElementById('local-nb-list');
+  const items = Object.values(STATE.notebooks)
+    .filter(nb => !kw || (nb.title || '').toLowerCase().includes(kw) || (nb.operator || '').toLowerCase().includes(kw))
+    .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+
+  listEl.innerHTML = items.map(nb => {
+    const isAct = nb.id === STATE.activeId;
+    const tpl = TEMPLATES[nb.type] || { icon: '📓', label: '' };
+    return `
+      <div class="nb-item ${isAct ? 'active' : ''}">
+        <div>
+          <div style="font-weight:800;font-size:13px;">${tpl.icon} ${esc(nb.title || '未命名')} ${nb.driveFileId ? '<span class="tag tag-info">☁️ .xlsx</span>' : ''}</div>
+          <div style="font-size:11px;color:var(--muted);">${esc(tpl.label)}｜日期：${esc(nb.date || '-')}｜更新：${nb.updatedAt ? new Date(nb.updatedAt).toLocaleString('zh-TW',{hour12:false}) : '-'}</div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          ${isAct ? '<span class="tag tag-ok">使用中</span>' : `<button class="btn btn-primary btn-xs" onclick="switchNotebook('${nb.id}')">開啟</button>`}
+          <button class="btn btn-danger btn-xs" onclick="deleteNotebook('${nb.id}')">刪除</button>
+        </div>
+      </div>`;
+  }).join('') || '<div style="font-size:12px;color:var(--muted);">沒有符合條件的本機紀錄本。</div>';
+}
+
+function switchNotebook(id) {
+  STATE.activeId = id;
+  persistLocal(false);
+  renderAll();
+  closeModal('modal-open');
+}
+function deleteNotebook(id) {
+  if (Object.keys(STATE.notebooks).length <= 1) { alert('至少需保留一本紀錄本'); return; }
+  if (!confirm('確定刪除此本機紀錄本？（不會刪除已存到 Google 雲端的 Excel 檔）')) return;
+  delete STATE.notebooks[id];
+  if (STATE.activeId === id) STATE.activeId = Object.keys(STATE.notebooks)[0];
+  persistLocal(false);
+  renderAll();
+  renderNotebookList();
+}
+function openNewModal() { document.getElementById('modal-new').classList.remove('hidden'); }
+function createNewNotebook(type) {
+  const nb = makeDefaultNotebook(type);
+  if (GOOGLE_AUTH.userName) nb.operator = GOOGLE_AUTH.userName;
+  STATE.notebooks[nb.id] = nb;
+  STATE.activeId = nb.id;
+  persistLocal(false);
+  renderAll();
+  closeModal('modal-new');
+  showToast(`已建立新紀錄本：${TEMPLATES[type].label}`);
+}
+
+function openSettingsModal() {
+  document.getElementById('cfg-client-id').value = STATE.config.clientId || '';
+  document.getElementById('cfg-main-url').value = STATE.config.mainAppUrl || '';
+  document.getElementById('cfg-folder-name').value = STATE.config.folderName || DEFAULT_DRIVE_FOLDER;
+  document.getElementById('modal-settings').classList.remove('hidden');
+}
+function saveSettings() {
+  STATE.config.clientId = document.getElementById('cfg-client-id').value.trim();
+  STATE.config.mainAppUrl = document.getElementById('cfg-main-url').value.trim();
+  STATE.config.folderName = document.getElementById('cfg-folder-name').value.trim() || DEFAULT_DRIVE_FOLDER;
+  localStorage.setItem(STORAGE_KEY_CFG, JSON.stringify(STATE.config));
+  updateMainAppBackBtn();
+  updateCloudUI();
+  closeModal('modal-settings');
+  showToast('設定已儲存');
+}
+function updateMainAppBackBtn() {
+  const url = STATE.config.mainAppUrl;
+  document.getElementById('btn-back-main').classList.toggle('hidden', !url);
+}
+function goBackToMainApp() {
+  if (STATE.config.mainAppUrl) window.location.href = STATE.config.mainAppUrl;
+}
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+// Init
+loadState();
+updateCloudUI();
+renderAll();
+</script>
+</body>
+</html>
