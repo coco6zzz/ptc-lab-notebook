@@ -623,39 +623,22 @@ function makeDefaultNotebook(type) {
   };
   if (type === 'transformation') {
     base.mode = 'self';
-    base.strains = [
-      { name: '樣品 1', host: 'DH5α', dna: 'pET28a', od10x: '', odPost: '', note: '' },
-      { name: '樣品 2', host: 'BL21', dna: 'Ligation', od10x: '', odPost: '', note: '' }
-    ];
+    base.strains = [];
   } else if (type === 'plasmid') {
-    base.strains = [
-      { name: 'Clone #1', conc: '', vol: 60, a260_280: '', a260_230: '', storage: '-20°C', note: '' },
-      { name: 'Clone #2', conc: '', vol: 60, a260_280: '', a260_230: '', storage: '-20°C', note: '' }
-    ];
+    base.strains = [];
   } else if (type === 'chromosome') {
-    base.strains = [
-      { name: '菌株 #1', gram: '陰性 (E. coli)', conc: '', vol: 200, a260_280: '', a260_230: '', note: '' }
-    ];
+    base.strains = [];
   } else if (type === 'production') {
-    base.strains = [
-      { name: 'BL21-WT', odCult: '', dilCult: 10, odResus: '', dilResus: 10, note: '' },
-      { name: 'BL21-Mut1', odCult: '', dilCult: 10, odResus: '', dilResus: 10, note: '' }
-    ];
+    base.strains = [];
     base.biorad = {
       slope: 0.8808,
       intercept: 0.0601,
       targetUg: 20,
       sbFactor: 0.8,
-      rows: [
-        { name: 'BL21-WT (SU)', od595: '0.450', dil: 4, note: '' },
-        { name: 'BL21-Mut1 (SU)', od595: '0.680', dil: 4, note: '' }
-      ]
+      rows: []
     };
-    base.sdsLanes = [
-      { lane: 'Lane 1', sample: 'Protein Marker', vol: '5 µL', note: '' },
-      { lane: 'Lane 2', sample: 'BL21-WT (SU)', vol: '', note: '' },
-      { lane: 'Lane 3', sample: 'BL21-WT (Pellet)', vol: '', note: '' }
-    ];
+    base.sdsLanes = [];
+    base.sdsGelPct = '12';
   }
   return base;
 }
@@ -819,8 +802,8 @@ function buildWorkbookFromNotebook(nb) {
       const calc = calcBioRadRow(row, br);
       s3.push([row.name, row.od595, row.dil, calc.dilConcStr, calc.origConcStr, calc.loadUlStr, calc.statusText, row.note || '']);
     });
-    s3.push([], ['Day 7 SDS-PAGE 電泳配置'], ['Lane', '樣品名稱', 'Loading 體積', '備註']);
-    (nb.sdsLanes || []).forEach(l => s3.push([l.lane, l.sample, l.vol, l.note]));
+    s3.push([], ['SDS-PAGE 電泳配置', `模擬膠體濃度：${nb.sdsGelPct || '12'}%`], ['Lane', '樣品名稱', 'Loading 體積', '預期片段 (kDa)', '備註']);
+    (nb.sdsLanes || []).forEach(l => s3.push([l.lane, l.sample, l.vol, l.expectedKda || '', l.note]));
     const ws3 = XLSX.utils.aoa_to_sheet(s3);
     ws3['!cols'] = [{wch:18},{wch:14},{wch:12},{wch:18},{wch:18},{wch:16},{wch:16},{wch:22}];
     XLSX.utils.book_append_sheet(wb, ws3, 'BIO-RAD與SDS-PAGE');
@@ -1250,7 +1233,7 @@ function renderTransformation(nb) {
               <th>菌株/樣品</th><th>宿主菌</th><th>轉型 DNA</th><th>稀釋10x OD₅₅₀</th><th>原始 OD</th><th>轉養應加原液</th><th>轉養後 OD₅₅₀</th><th>判定</th><th>備註</th><th class="no-print"></th>
             </tr>
           </thead>
-          <tbody>${rowsHtml}</tbody>
+          <tbody>${rowsHtml || `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:16px;">尚未新增菌株，請點擊右上角「＋ 新增」</td></tr>`}</tbody>
         </table>
       </div>
     </section>`;
@@ -1310,7 +1293,7 @@ function renderPlasmid(nb) {
               <th>菌株 / 質體名稱</th><th>濃度 (ng/µL)</th><th>洗脫體積 (µL)</th><th>總產量 (µg)</th><th>A260/280</th><th>判定</th><th>A260/230</th><th>保存</th><th>備註</th><th class="no-print"></th>
             </tr>
           </thead>
-          <tbody>${rowsHtml}</tbody>
+          <tbody>${rowsHtml || `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:16px;">尚未新增菌株，請點擊右上角「＋ 新增」</td></tr>`}</tbody>
         </table>
       </div>
     </section>`;
@@ -1361,7 +1344,7 @@ function renderChromosome(nb) {
               <th>菌株名稱</th><th>革蘭氏屬性</th><th>濃度 (ng/µL)</th><th>洗脫體積 (µL)</th><th>總產量 (µg)</th><th>A260/280</th><th>判定</th><th>A260/230</th><th>備註</th><th class="no-print"></th>
             </tr>
           </thead>
-          <tbody>${rowsHtml}</tbody>
+          <tbody>${rowsHtml || `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:16px;">尚未新增菌株，請點擊右上角「＋ 新增」</td></tr>`}</tbody>
         </table>
       </div>
     </section>`;
@@ -1445,14 +1428,18 @@ function renderProduction(nb) {
       </tr>`;
   }).join('');
 
-  const laneRows = (nb.sdsLanes || []).map((l, i) => `
+  const laneRows = (nb.sdsLanes || []).map((l, i) => {
+    const isMarker = /marker|ladder/i.test(l.sample || '');
+    return `
     <tr>
-      <td><input class="input input-sm" style="width:90px;" value="${esc(l.lane)}" oninput="updateLane(${i},'lane',this.value)" /></td>
+      <td><input class="input input-sm" style="width:82px;" value="${esc(l.lane)}" oninput="updateLane(${i},'lane',this.value)" /></td>
       <td><input class="input input-sm" value="${esc(l.sample)}" oninput="updateLane(${i},'sample',this.value)" /></td>
-      <td><input class="input input-sm" style="width:100px;" value="${esc(l.vol)}" placeholder="如 12 µL" oninput="updateLane(${i},'vol',this.value)" /></td>
+      <td><input class="input input-sm" style="width:92px;" value="${esc(l.vol)}" placeholder="如 12 µL" oninput="updateLane(${i},'vol',this.value)" /></td>
+      <td><input class="input input-sm" style="${isMarker ? 'width:115px;background:#f1f5f9;color:#94a3b8;' : 'width:115px;'}" value="${esc(l.expectedKda || '')}" placeholder="${isMarker ? 'Marker 標準梯' : '如 45 或 45,28'}" ${isMarker ? 'disabled' : ''} oninput="updateLane(${i},'expectedKda',this.value)" /></td>
       <td><input class="input input-sm" value="${esc(l.note)}" oninput="updateLane(${i},'note',this.value)" /></td>
       <td class="no-print"><button class="btn btn-danger btn-xs" onclick="removeLane(${i})">✕</button></td>
-    </tr>`).join('');
+    </tr>`;
+  }).join('');
 
   return `
     <section class="card">
@@ -1467,7 +1454,7 @@ function renderProduction(nb) {
               <th>菌株名稱</th><th>培養 OD₅₅₀</th><th>倍數</th><th>原培養 OD</th><th>回溶 OD₅₅₀</th><th>倍數</th><th>原回溶 OD</th><th>取菌液 (µL)</th><th>補Buffer (µL)</th><th>備註</th><th class="no-print"></th>
             </tr>
           </thead>
-          <tbody>${harvestRows}</tbody>
+          <tbody>${harvestRows || `<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:16px;">尚未新增菌株，請點擊右上角「＋ 新增菌株」</td></tr>`}</tbody>
         </table>
       </div>
     </section>
@@ -1494,22 +1481,29 @@ function renderProduction(nb) {
               <th>樣品名稱</th><th>實測 OD₅₉₅</th><th>稀釋倍數</th><th>稀釋後 (mg/mL)</th><th>原上清 (mg/mL)</th><th>建議 Loading</th><th>狀態</th><th>備註</th><th class="no-print"></th>
             </tr>
           </thead>
-          <tbody>${bioRows}</tbody>
+          <tbody>${bioRows || `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:16px;">尚未新增定量樣品，可點擊右上角「＋ 新增樣品」或「⬇️ 一鍵帶入上方收菌菌株」</td></tr>`}</tbody>
         </table>
       </div>
     </section>
 
     <section class="card">
       <div class="card-header">
-        <div class="card-title">🧪 3. Day 7 SDS-PAGE 電泳配置</div>
-        <button class="btn btn-primary btn-xs no-print" onclick="addLane()">＋ 新增 Lane</button>
+        <div class="card-title">🧪 3. SDS-PAGE 電泳配置</div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;" class="no-print">
+          <div style="display:inline-flex;align-items:center;gap:4px;background:#f0fdfa;padding:3px 6px;border-radius:9px;border:1px solid #99f6e4;">
+            <input id="sds-batch-kda" class="input input-sm" style="width:115px;background:#fff;" placeholder="預期 kDa (如 45)" onkeydown="if(event.key==='Enter') batchFillExpectedKda()" />
+            <button class="btn btn-teal btn-xs" onclick="batchFillExpectedKda()" title="自動套用到全部樣品 Lane（略過 Marker）">⬇️ 一鍵填入全部</button>
+          </div>
+          <button class="btn btn-primary btn-xs" onclick="addLane()">＋ 新增 Lane</button>
+        </div>
       </div>
       <div class="table-wrap">
-        <table style="min-width:500px;">
-          <thead><tr><th>Lane</th><th>樣品名稱</th><th>Loading 體積</th><th>備註</th><th class="no-print"></th></tr></thead>
-          <tbody>${laneRows}</tbody>
+        <table style="min-width:600px;">
+          <thead><tr><th>Lane</th><th>樣品名稱</th><th>Loading 體積</th><th>預期片段 (kDa)</th><th>備註</th><th class="no-print"></th></tr></thead>
+          <tbody>${laneRows || `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:16px;">尚未新增 Lane，可點擊右上角「＋ 新增 Lane」或於上方按「⬇️ 一鍵帶入上方收菌菌株」</td></tr>`}</tbody>
         </table>
       </div>
+      <div id="sds-gel-sim-wrap" style="margin-top:14px;">${renderSdsGelSimHtml(nb)}</div>
     </section>
 
     ${renderSopSection('📋 大腸桿菌收菌、破菌與定量標準流程', TEMPLATES.production.steps, nb.checks)}
@@ -1573,23 +1567,27 @@ function removeBioRow(idx) {
 function syncHarvestToBioRad() {
   const nb = getActiveNb();
   nb.biorad.rows = (nb.strains || []).map(s => ({ name: `${s.name} (SU)`, od595: '', dil: 4, note: '' }));
-  nb.sdsLanes = [{ lane: 'Lane 1', sample: 'Protein Marker', vol: '5 µL', note: '' }];
+  nb.sdsLanes = [{ lane: 'Lane 1', sample: 'Protein Marker', vol: '5 µL', expectedKda: '', note: '' }];
   let laneIdx = 2;
   (nb.strains || []).forEach(s => {
-    nb.sdsLanes.push({ lane: `Lane ${laneIdx++}`, sample: `${s.name} (SU)`, vol: '', note: '' });
-    nb.sdsLanes.push({ lane: `Lane ${laneIdx++}`, sample: `${s.name} (Pellet)`, vol: '', note: '' });
+    nb.sdsLanes.push({ lane: `Lane ${laneIdx++}`, sample: `${s.name} (SU)`, vol: '', expectedKda: '', note: '' });
+    nb.sdsLanes.push({ lane: `Lane ${laneIdx++}`, sample: `${s.name} (Pellet)`, vol: '2 µL', expectedKda: '', note: '' });
   });
   persistLocal(true);
   renderAll();
   showToast('已同步收菌菌株至 BIO-RAD 與 SDS-PAGE 表格');
 }
 function updateLane(idx, key, val) {
-  getActiveNb().sdsLanes[idx][key] = val;
+  const nb = getActiveNb();
+  nb.sdsLanes[idx][key] = val;
   persistLocal(true);
+  if (key === 'sample' || key === 'expectedKda' || key === 'lane') {
+    updateSdsGelSim();
+  }
 }
 function addLane() {
   const lanes = getActiveNb().sdsLanes;
-  lanes.push({ lane: `Lane ${lanes.length+1}`, sample: '', vol: '', note: '' });
+  lanes.push({ lane: `Lane ${lanes.length+1}`, sample: '', vol: '', expectedKda: '', note: '' });
   persistLocal(true);
   renderAll();
 }
@@ -1597,6 +1595,199 @@ function removeLane(idx) {
   getActiveNb().sdsLanes.splice(idx, 1);
   persistLocal(true);
   renderAll();
+}
+function batchFillExpectedKda() {
+  const nb = getActiveNb();
+  const inp = document.getElementById('sds-batch-kda');
+  const val = (inp ? inp.value : '').trim();
+  if (!val) {
+    showToast('請先輸入預期片段大小（例如 45 或 45, 28）');
+    if (inp) inp.focus();
+    return;
+  }
+  const lanes = nb.sdsLanes || [];
+  if (!lanes.length) {
+    showToast('目前尚無 Lane，請先新增 Lane 或帶入收菌菌株');
+    return;
+  }
+  let count = 0;
+  lanes.forEach(l => {
+    if (!/marker|ladder/i.test(l.sample || '')) {
+      l.expectedKda = val;
+      count++;
+    }
+  });
+  persistLocal(true);
+  renderAll();
+  const inpAfter = document.getElementById('sds-batch-kda');
+  if (inpAfter) inpAfter.value = val;
+  showToast(`已一鍵填入 ${val} kDa 至 ${count} 個樣品 Lane（已自動略過 Marker）`);
+}
+function setSdsGelPct(pct) {
+  const nb = getActiveNb();
+  nb.sdsGelPct = pct;
+  persistLocal(true);
+  updateSdsGelSim();
+}
+function updateSdsGelSim() {
+  const wrap = document.getElementById('sds-gel-sim-wrap');
+  if (wrap) wrap.innerHTML = renderSdsGelSimHtml(getActiveNb());
+}
+function parseKdaList(str) {
+  if (!str) return [];
+  return String(str)
+    .split(/[,，、/;；\s]+/)
+    .map(s => parseFloat(s.replace(/kda/ig, '').trim()))
+    .filter(n => !isNaN(n) && n > 0 && n < 1000);
+}
+function renderSdsGelSimHtml(nb) {
+  const lanes = nb.sdsLanes || [];
+  const pct = nb.sdsGelPct || '12';
+  const gelRanges = {
+    '8':  { hi: 2.40, lo: 1.30, hint: '適合高分子量 (>80 kDa)' },
+    '10': { hi: 2.34, lo: 1.12, hint: '通用標準 (30–100 kDa)' },
+    '12': { hi: 2.28, lo: 0.96, hint: '適合中低分子量 (20–80 kDa)' },
+    '15': { hi: 2.16, lo: 0.82, hint: '適合小分子 (<50 kDa)' }
+  };
+  const cfg = gelRanges[pct] || gelRanges['12'];
+  const ladder = [180, 130, 100, 70, 55, 40, 35, 25, 15, 10];
+
+  const kdaToY = (kda, topY, gelH) => {
+    const lg = Math.log10(Math.max(1, kda));
+    let rf = (cfg.hi - lg) / (cfg.hi - cfg.lo);
+    rf = Math.max(0.03, Math.min(0.95, rf));
+    return topY + rf * gelH;
+  };
+
+  const pctButtons = ['8', '10', '12', '15'].map(p =>
+    `<button class="mode-pill ${pct === p ? 'active' : ''}" onclick="setSdsGelPct('${p}')">${p}% 膠</button>`
+  ).join('');
+
+  if (!lanes.length) {
+    return `
+      <div style="background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:14px;text-align:center;color:var(--muted);font-size:12.5px;">
+        🧬 新增 Lane 並填入預期片段 (kDa) 後，此處將自動生成 <strong>SDS-PAGE 模擬預期膠圖</strong>（僅供參考）。
+      </div>`;
+  }
+
+  const leftAxisW = 68;
+  const laneW = 76;
+  const rightPad = 24;
+  const svgW = Math.max(540, leftAxisW + lanes.length * laneW + rightPad);
+  const topLabelH = 54;
+  const stackH = 26;
+  const sepTopY = topLabelH + stackH;
+  const sepH = 250;
+  const bottomPad = 26;
+  const svgH = sepTopY + sepH + bottomPad;
+
+  // Marker horizontal reference gridlines & left axis labels
+  let gridSvg = '';
+  ladder.forEach(mw => {
+    const y = kdaToY(mw, sepTopY, sepH);
+    const isRef = (mw === 70 || mw === 25);
+    gridSvg += `
+      <line x1="${leftAxisW - 4}" y1="${y.toFixed(1)}" x2="${svgW - rightPad}" y2="${y.toFixed(1)}" stroke="${isRef ? '#cbd5e1' : '#dbe6f3'}" stroke-width="1" stroke-dasharray="3,3" />
+      <text x="${leftAxisW - 9}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" font-weight="${isRef ? '800' : '600'}" fill="${mw === 70 ? '#ea580c' : (mw === 25 ? '#0d9488' : '#475569')}">${mw}</text>
+    `;
+  });
+
+  // Lanes
+  let lanesSvg = '';
+  lanes.forEach((l, idx) => {
+    const cx = leftAxisW + idx * laneW + laneW / 2;
+    const bandX = cx - 22;
+    const bandW = 44;
+    const wellX = cx - 20;
+    const wellW = 40;
+    const isMarker = /marker|ladder/i.test(l.sample || '');
+    const shortSample = (l.sample || '-').length > 10 ? (l.sample || '-').slice(0, 9) + '…' : (l.sample || '-');
+    const laneTitle = (l.lane || `L${idx + 1}`).replace(/^Lane\s*/i, 'L');
+
+    // Top Lane labels + comb well
+    lanesSvg += `
+      <text x="${cx}" y="18" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f4c81">${esc(laneTitle)}</text>
+      <text x="${cx}" y="34" text-anchor="middle" font-size="10" font-weight="600" fill="#475569">${esc(shortSample)}</text>
+      <text x="${cx}" y="47" text-anchor="middle" font-size="9" fill="#64748b">${esc(l.vol || '')}</text>
+      <rect x="${wellX}" y="${topLabelH}" width="${wellW}" height="15" rx="2" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1" />
+    `;
+
+    if (isMarker) {
+      ladder.forEach(mw => {
+        const y = kdaToY(mw, sepTopY, sepH);
+        const col = mw === 70 ? '#ea580c' : (mw === 25 ? '#0d9488' : '#2563eb');
+        const h = (mw === 70 || mw === 25) ? 4.2 : 3.2;
+        lanesSvg += `<rect x="${bandX + 4}" y="${(y - h / 2).toFixed(1)}" width="${bandW - 8}" height="${h}" rx="1.6" fill="${col}" opacity="0.9" />`;
+      });
+    } else {
+      const kdas = parseKdaList(l.expectedKda);
+      if (kdas.length) {
+        // Subtle faint E. coli host background bands for realistic look
+        const hostMws = [115, 85, 62, 48, 37, 29, 21];
+        hostMws.forEach((hmw, hi) => {
+          const hy = kdaToY(hmw, sepTopY, sepH);
+          const hop = 0.08 + ((idx + hi) % 3) * 0.035;
+          lanesSvg += `<rect x="${bandX + 2}" y="${(hy - 1.2).toFixed(1)}" width="${bandW - 4}" height="2.4" rx="1" fill="#334155" opacity="${hop.toFixed(2)}" />`;
+        });
+        // Target expected protein band(s)
+        kdas.forEach(mw => {
+          const y = kdaToY(mw, sepTopY, sepH);
+          const isPellet = /pellet/i.test(l.sample || '');
+          const bandCol = isPellet ? '#1e3a8a' : '#1d4ed8';
+          lanesSvg += `
+            <rect x="${bandX - 1}" y="${(y - 4.2).toFixed(1)}" width="${bandW + 2}" height="8.4" rx="3.5" fill="${bandCol}" opacity="0.22" />
+            <rect x="${bandX + 1}" y="${(y - 2.6).toFixed(1)}" width="${bandW - 2}" height="5.2" rx="2.4" fill="${bandCol}" opacity="0.92" />
+            <text x="${cx}" y="${(y + 13).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0f4c81">${mw} kDa</text>
+          `;
+        });
+      } else {
+        lanesSvg += `<text x="${cx}" y="${(sepTopY + sepH / 2).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#94a3b8">未填 kDa</text>`;
+      }
+    }
+  });
+
+  const dyeY = sepTopY + sepH - 6;
+
+  return `
+    <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong style="font-size:13.5px;color:var(--primary);">🧬 SDS-PAGE 模擬預期膠圖</strong>
+          <span class="tag tag-warn">⚠️ 僅供參考</span>
+          <span style="font-size:11.5px;color:var(--muted);">${cfg.hint}</span>
+        </div>
+        <div class="mode-pills no-print">${pctButtons}</div>
+      </div>
+      <div style="overflow-x:auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:8px;">
+        <svg width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans TC',sans-serif;">
+          <defs>
+            <linearGradient id="gelBgGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#f1f6fc" />
+              <stop offset="100%" stop-color="#e3eef9" />
+            </linearGradient>
+          </defs>
+          <!-- kDa Axis Title -->
+          <text x="${leftAxisW - 9}" y="47" text-anchor="end" font-size="10.5" font-weight="800" fill="#0f4c81">kDa</text>
+          <!-- Stacking Gel -->
+          <rect x="${leftAxisW}" y="${topLabelH}" width="${svgW - leftAxisW - rightPad}" height="${stackH}" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1" />
+          <text x="${svgW - rightPad - 6}" y="${topLabelH + 17}" text-anchor="end" font-size="9" fill="#94a3b8">4% Stacking</text>
+          <!-- Separating Gel -->
+          <rect x="${leftAxisW}" y="${sepTopY}" width="${svgW - leftAxisW - rightPad}" height="${sepH}" fill="url(#gelBgGrad)" stroke="#94a3b8" stroke-width="1.2" rx="2" />
+          <text x="${svgW - rightPad - 6}" y="${sepTopY + 14}" text-anchor="end" font-size="9.5" font-weight="700" fill="#64748b">${pct}% Separating Gel</text>
+          <!-- Grid & kDa Labels -->
+          ${gridSvg}
+          <!-- Dye Front -->
+          <line x1="${leftAxisW}" y1="${dyeY}" x2="${svgW - rightPad}" y2="${dyeY}" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="5,4" opacity="0.65" />
+          <text x="${leftAxisW - 9}" y="${dyeY + 3.5}" text-anchor="end" font-size="9.5" font-weight="700" fill="#3b82f6">前沿</text>
+          <!-- Lanes & Bands -->
+          ${lanesSvg}
+        </svg>
+      </div>
+      <div style="margin-top:8px;font-size:11.5px;color:#64748b;line-height:1.5;">
+        ⚠️ <strong>模擬結果僅供參考：</strong>本膠圖依據對數分子量遷移模型（標準 Marker 10–180 kDa，橘紅 70 kDa / 藍綠 25 kDa）推算預期條帶位置，實際跑膠位置與顯色深淺會受蛋白質電荷、疏水性、轉譯後修飾、膠體配製誤差與電泳電壓時間影響。支援輸入單一數值（如 <code>45</code>）或多條帶（如 <code>45, 28</code>）。
+      </div>
+    </div>
+  `;
 }
 
 // ============================================================================
