@@ -199,24 +199,63 @@
     .tag-info { background: var(--primary-light); color: var(--primary); }
 
     /* SOP Steps */
-    .sop-list { display: flex; flex-direction: column; gap: 8px; }
+    .sop-list { display: flex; flex-direction: column; gap: 10px; }
     .sop-item {
       display: flex; align-items: flex-start; gap: 10px;
-      padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
-      background: #fff; transition: background 0.15s;
+      padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px;
+      background: #fff; transition: background 0.15s, border-color 0.15s;
     }
+    .sop-item:hover { border-color: #cbd5e1; }
     .sop-item.done { background: #f8fafc; opacity: 0.72; }
-    .sop-item.done .sop-text { text-decoration: line-through; color: var(--muted); }
-    .sop-item input[type="checkbox"] { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--teal); cursor: pointer; flex-shrink: 0; }
-    .sop-body { flex: 1; font-size: 13px; }
-    .sop-warn { color: var(--danger); font-weight: 700; font-size: 12px; margin-top: 3px; }
-    .sop-note { color: var(--primary); font-size: 12px; margin-top: 3px; }
+    .sop-item.done .sop-text,
+    .sop-item.done .sop-step-title,
+    .sop-item.done .sop-substeps { text-decoration: line-through; color: var(--muted); }
+    .sop-item input[type="checkbox"] { width: 19px; height: 19px; margin-top: 2px; accent-color: var(--teal); cursor: pointer; flex-shrink: 0; }
+    .sop-body { flex: 1; min-width: 0; font-size: 13px; word-break: break-word; }
+    .sop-step-head {
+      display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .sop-step-title { font-size: 14px; font-weight: 800; color: var(--primary); }
+    .sop-step-badge {
+      font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px;
+      background: #eff6ff; color: var(--primary); border: 1px solid #bfdbfe;
+    }
+    .sop-substeps {
+      list-style: none; display: flex; flex-direction: column; gap: 4px;
+      margin: 0; padding: 0;
+    }
+    .sop-substeps li {
+      position: relative; padding-left: 16px;
+      font-size: 13px; color: #334155; line-height: 1.5;
+    }
+    .sop-substeps li::before {
+      content: "▸"; position: absolute; left: 2px; top: 0;
+      color: var(--teal); font-weight: 800; font-size: 12px;
+    }
+    .sop-substeps strong { color: #0f172a; font-weight: 800; }
+    .sop-substeps .hl-buf {
+      color: #0f766e; background: #f0fdfa; padding: 0 4px; border-radius: 4px; font-weight: 800;
+    }
+    .sop-timers {
+      display: flex; gap: 6px; flex-wrap: wrap;
+      margin-top: 8px; padding-top: 7px; border-top: 1px dashed #e2e8f0;
+    }
+    .sop-warn { color: var(--danger); font-weight: 700; font-size: 12px; margin-top: 5px; }
+    .sop-note { color: var(--primary); font-size: 12px; margin-top: 5px; }
     .timer-btn {
       background: var(--teal-light); color: var(--teal); border: 1px solid #99f6e4;
-      border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+      border-radius: 8px; padding: 5px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer;
       white-space: nowrap; flex-shrink: 0;
     }
     .timer-btn:hover { background: #ccfbf1; }
+    .buf-config-grid { display: grid; grid-template-columns: 110px 1fr 100px; gap: 8px; }
+    @media (max-width: 640px) {
+      .navbar { position: static; padding: 8px 12px; gap: 6px; }
+      .sop-item { padding: 11px 12px; gap: 9px; }
+      .buf-config-grid { grid-template-columns: 1fr 1fr; }
+      .buf-config-grid > div:nth-child(2) { grid-column: 1 / -1; order: -1; }
+    }
 
     /* Photo Grid */
     .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; }
@@ -1610,17 +1649,84 @@ function formatProdBufferLabel(nb) {
 }
 
 function getProductionSopSteps(nb) {
-  const w = nb.odWave || '550';
-  const bw = nb.bioWave || '595';
-  const targetOd = getProductionTargetOd(nb);
-  const bufLabel = formatProdBufferLabel(nb);
+  const w = esc(nb.odWave || '550');
+  const bw = esc(nb.bioWave || '595');
+  const targetOd = esc(getProductionTargetOd(nb));
+  const bufRaw = formatProdBufferLabel(nb);
+  const bufHtml = `<span class="hl-buf">${esc(bufRaw)}</span>`;
   return [
-    { id: 'pr1', text: `收菌 1~3：稀釋菌液測 OD${w} → 倒離心管 (±1 g) 4°C 離心 10 min（插冰上）→ 倒掉並用 200 µL pipette 吸乾殘餘上清。`, timers: [{label:'4°C 離心 10分', sec:600}] },
-    { id: 'pr2', text: `收菌 4~5：取 1 mL ${bufLabel} 回溶 (Vortex) → 測 OD${w} 後依上方表格稀釋至 OD${w} = ${targetOd}、1 mL。` },
-    { id: 'pr3', text: '收菌 6~8：超音波破菌 → 4°C 離心 10 min（插冰上）→ 將上清 (SU) 及菌體 (Pellet) 分裝於兩管 tube。', timers: [{label:'4°C 離心 10分', sec:600}] },
-    { id: 'pr_su', text: '上清 SU：取 40 µL 上清 + 10 µL 5X Sample Buffer (Vortex) → 乾浴 95°C、5 min。', timers: [{label:'95°C 5分', sec:300}] },
-    { id: 'pr_pel', text: '菌體 Pellet：加 100 µL 2% SDS 抽吸回溶 → 100°C 10 min → 桌上型離心 10 min → 取 40 µL 上清 + 10 µL 5X Sample Buffer → 95°C 5 min。', timers: [{label:'100°C 10分', sec:600}, {label:'離心 10分', sec:600}, {label:'95°C 5分', sec:300}] },
-    { id: 'pr_bio', text: `蛋白質定量：BIO-RAD 試劑以 MQ 水稀釋 5 倍；上清以 ${bufLabel} 稀釋 4 倍。1.5 mL 試劑 + 30 µL Blank/Sample → 30°C 乾浴 5 min → 測 OD${bw}。`, timers: [{label:'30°C 5分', sec:300}] }
+    {
+      id: 'pr1',
+      title: '① 收菌與離心',
+      badge: '收菌 1–3',
+      lines: [
+        `稀釋菌液並測 <strong>OD<sub>${w}</sub></strong>`,
+        `倒入離心管配平（<strong>±1 g</strong>），<strong>4°C 離心 10 min</strong>（完成後插冰上）`,
+        `倒掉上清，用 <strong>200 µL pipette</strong> 吸乾殘餘液體`
+      ],
+      text: `收菌 1~3：稀釋菌液測 OD${nb.odWave || '550'} → 倒離心管 (±1 g) 4°C 離心 10 min（插冰上）→ 倒掉並用 200 µL pipette 吸乾殘餘上清。`,
+      timers: [{label:'4°C 離心 10分', sec:600}]
+    },
+    {
+      id: 'pr2',
+      title: '② 回溶與稀釋定容',
+      badge: '收菌 4–5',
+      lines: [
+        `加 <strong>1 mL</strong> ${bufHtml}，Vortex 完全回溶`,
+        `測實測回溶 <strong>OD<sub>${w}</sub></strong>`,
+        `依上方稀釋表配至 <strong>OD<sub>${w}</sub> = ${targetOd}</strong>（總體積 <strong>1 mL</strong>）`
+      ],
+      text: `收菌 4~5：取 1 mL ${bufRaw} 回溶 (Vortex) → 測 OD${nb.odWave || '550'} 後依上方表格稀釋至 OD${nb.odWave || '550'} = ${getProductionTargetOd(nb)}、1 mL。`
+    },
+    {
+      id: 'pr3',
+      title: '③ 超音波破菌與分裝',
+      badge: '收菌 6–8',
+      lines: [
+        `進行<strong>超音波破菌</strong>`,
+        `<strong>4°C 離心 10 min</strong>（完成後插冰上）`,
+        `將 <strong>上清 (SU)</strong> 與 <strong>菌體 (Pellet)</strong> 分裝至兩管離心管`
+      ],
+      text: '收菌 6~8：超音波破菌 → 4°C 離心 10 min（插冰上）→ 將上清 (SU) 及菌體 (Pellet) 分裝於兩管 tube。',
+      timers: [{label:'4°C 離心 10分', sec:600}]
+    },
+    {
+      id: 'pr_su',
+      title: '④ 上清液 (SU) 電泳備樣',
+      badge: 'SDS-PAGE',
+      lines: [
+        `取 <strong>40 µL 上清</strong> ＋ <strong>10 µL 5X Sample Buffer</strong>（Vortex 混勻）`,
+        `乾浴 <strong>95°C、5 min</strong>`
+      ],
+      text: '上清 SU：取 40 µL 上清 + 10 µL 5X Sample Buffer (Vortex) → 乾浴 95°C、5 min。',
+      timers: [{label:'95°C 5分', sec:300}]
+    },
+    {
+      id: 'pr_pel',
+      title: '⑤ 菌體 (Pellet) 電泳備樣',
+      badge: 'SDS-PAGE',
+      lines: [
+        `加 <strong>100 µL 2% SDS</strong>，反覆抽吸回溶`,
+        `乾浴 <strong>100°C、10 min</strong> → 桌上型離心 <strong>10 min</strong>`,
+        `取 <strong>40 µL 上清</strong> ＋ <strong>10 µL 5X Sample Buffer</strong>`,
+        `乾浴 <strong>95°C、5 min</strong>`
+      ],
+      text: '菌體 Pellet：加 100 µL 2% SDS 抽吸回溶 → 100°C 10 min → 桌上型離心 10 min → 取 40 µL 上清 + 10 µL 5X Sample Buffer → 95°C 5 min。',
+      timers: [{label:'100°C 10分', sec:600}, {label:'離心 10分', sec:600}, {label:'95°C 5分', sec:300}]
+    },
+    {
+      id: 'pr_bio',
+      title: '⑥ BIO-RAD 蛋白質定量',
+      badge: `測 OD${nb.bioWave || '595'}`,
+      lines: [
+        `<strong>BIO-RAD 試劑</strong>：以 MQ 水 <strong>稀釋 5 倍</strong>（見下方試劑自動計算）`,
+        `<strong>上清樣品</strong>：以 ${bufHtml} <strong>稀釋 4 倍</strong>`,
+        `混合：<strong>1.5 mL 稀釋後試劑</strong> ＋ <strong>30 µL Blank / Sample</strong>`,
+        `<strong>30°C 乾浴 5 min</strong>（可用下方乾浴機倒數）→ 測 <strong>OD<sub>${bw}</sub></strong>`
+      ],
+      text: `蛋白質定量：BIO-RAD 試劑以 MQ 水稀釋 5 倍；上清以 ${bufRaw} 稀釋 4 倍。1.5 mL 試劑 + 30 µL Blank/Sample → 30°C 乾浴 5 min → 測 OD${nb.bioWave || '595'}。`,
+      timers: [{label:'30°C 5分', sec:300}]
+    }
   ];
 }
 
@@ -1630,6 +1736,35 @@ function toggleSopCollapse() {
   nb.sopOpen = !nb.sopOpen;
   persistLocal(false);
   renderAll();
+}
+
+function renderSopListInnerHtml(steps, checks) {
+  return steps.map(s => {
+    const done = !!(checks && checks[s.id]);
+    const contentHtml = Array.isArray(s.lines)
+      ? `
+        <div class="sop-step-head">
+          <span class="sop-step-title">${esc(s.title)}</span>
+          ${s.badge ? `<span class="sop-step-badge">${esc(s.badge)}</span>` : ''}
+        </div>
+        <ul class="sop-substeps">
+          ${s.lines.map(line => `<li>${line}</li>`).join('')}
+        </ul>`
+      : `<div class="sop-text">${esc(s.text)}</div>`;
+
+    return `
+      <div class="sop-item ${done ? 'done' : ''}">
+        <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleCheck('${s.id}', this.checked)" />
+        <div class="sop-body">
+          ${contentHtml}
+          ${s.warn ? `<div class="sop-warn">${esc(s.warn)}</div>` : ''}
+          ${s.note ? `<div class="sop-note" style="white-space:pre-line;">💡 ${esc(s.note)}</div>` : ''}
+          ${(s.timers && s.timers.length) ? `<div class="sop-timers no-print">
+            ${s.timers.map(t => `<button class="timer-btn" onclick="startTimer('${esc(t.label)}', ${t.sec})">⏱️ ${esc(t.label)}</button>`).join('')}
+          </div>` : ''}
+        </div>
+      </div>`;
+  }).join('');
 }
 
 function renderSopSection(title, steps, checks, opts = {}) {
@@ -1651,22 +1786,8 @@ function renderSopSection(title, steps, checks, opts = {}) {
       </div>
       <div class="${isOpen ? '' : 'hidden'}">
         ${opts.topExtraHtml || ''}
-        <div class="sop-list">
-          ${steps.map(s => {
-            const done = !!(checks && checks[s.id]);
-            return `
-              <div class="sop-item ${done ? 'done' : ''}">
-                <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleCheck('${s.id}', this.checked)" />
-                <div class="sop-body">
-                  <div class="sop-text">${esc(s.text)}</div>
-                  ${s.warn ? `<div class="sop-warn">${esc(s.warn)}</div>` : ''}
-                  ${s.note ? `<div class="sop-note" style="white-space:pre-line;">💡 ${esc(s.note)}</div>` : ''}
-                </div>
-                <div class="no-print" style="display:flex;gap:4px;flex-wrap:wrap;">
-                  ${(s.timers || []).map(t => `<button class="timer-btn" onclick="startTimer('${esc(t.label)}', ${t.sec})">⏱️ ${esc(t.label)}</button>`).join('')}
-                </div>
-              </div>`;
-          }).join('')}
+        <div class="sop-list" id="sop-list-body">
+          ${renderSopListInnerHtml(steps, checks)}
         </div>
         ${opts.bottomExtraHtml || ''}
       </div>
@@ -2169,6 +2290,8 @@ function onTargetOdInput(val) {
   const elTitleTarget = document.getElementById('pr-title-target');
   if (elTitleTarget) elTitleTarget.textContent = targetOd;
   (nb.strains || []).forEach((_, idx) => refreshStrainRowCalc(idx));
+  const listEl = document.getElementById('sop-list-body');
+  if (listEl) listEl.innerHTML = renderSopListInnerHtml(getProductionSopSteps(nb), nb.checks);
 }
 
 function addStrain(type) {
@@ -3460,7 +3583,7 @@ function renderProdBufferConfigHtml(nb) {
         <strong style="font-size:12.5px;color:var(--primary);">🧪 實驗緩衝液設定（自動連動下方收菌與 BIO-RAD 步驟）</strong>
         <div style="display:flex;gap:5px;flex-wrap:wrap;">${presetBtns}</div>
       </div>
-      <div style="display:grid;grid-template-columns:110px 1fr 100px;gap:8px;">
+      <div class="buf-config-grid">
         <div>
           <label style="display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:2px;">濃度 (mM)</label>
           <input class="input input-sm" type="number" inputmode="decimal" step="any" value="${esc(b.conc)}" placeholder="100" oninput="updateProdBufField('conc', this.value)" />
@@ -3496,15 +3619,12 @@ function updateProdBufField(key, val) {
   const b = getProdBufCfg(nb);
   b[key] = val;
   persistLocal(true);
-  // Update SOP step text & badge live without losing input focus
+  // Update SOP list & badge live without losing input focus
   const label = formatProdBufferLabel(nb);
   const badge = document.getElementById('sop-buf-badge');
   if (badge) badge.textContent = '🧪 ' + label;
-  const steps = getProductionSopSteps(nb);
-  const sopTexts = document.querySelectorAll('#sop-section-card .sop-text');
-  steps.forEach((s, idx) => {
-    if (sopTexts[idx]) sopTexts[idx].textContent = s.text;
-  });
+  const listEl = document.getElementById('sop-list-body');
+  if (listEl) listEl.innerHTML = renderSopListInnerHtml(getProductionSopSteps(nb), nb.checks);
 }
 
 function ensureDryBathState(nb) {
