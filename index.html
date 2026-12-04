@@ -171,6 +171,19 @@
     tr:last-child td { border-bottom: none; }
     .calc-val { font-weight: 800; color: var(--primary); font-variant-numeric: tabular-nums; }
 
+    /* SDS-PAGE Drag & Drop */
+    .drag-handle {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 24px; height: 28px; border-radius: 6px;
+      color: #94a3b8; font-size: 15px; font-weight: 800; letter-spacing: -1px;
+      cursor: grab; user-select: none; touch-action: none;
+      transition: background 0.15s, color 0.15s;
+    }
+    .drag-handle:hover { background: #e2e8f0; color: var(--primary); }
+    .drag-handle:active { cursor: grabbing; }
+    tr.sds-row-dragging { opacity: 0.45; background: #eff6ff; }
+    tr.sds-row-over td { border-top: 2.5px solid var(--teal) !important; background: #f0fdfa; }
+
     /* Status Tags */
     .tag { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; }
     .tag-ok { background: var(--ok-bg); color: var(--ok); }
@@ -1547,14 +1560,23 @@ function renderProduction(nb) {
       </tr>`;
   }).join('');
 
+  autoSyncSdsLaneVolumes(nb, false);
   const laneRows = (nb.sdsLanes || []).map((l, i) => {
     const isMarker = /marker|ladder/i.test(l.sample || '');
     return `
-    <tr>
+    <tr data-lane-idx="${i}" draggable="true"
+        ondragstart="onLaneDragStart(event, ${i})"
+        ondragover="onLaneDragOver(event, ${i})"
+        ondragleave="onLaneDragLeave(event)"
+        ondrop="onLaneDrop(event, ${i})"
+        ondragend="onLaneDragEnd(event)">
+      <td class="no-print" style="width:32px;padding:4px;text-align:center;">
+        <span class="drag-handle" title="按住上下拖動調整 Lane 順序" ontouchstart="onLaneTouchStart(event, ${i})">⋮⋮</span>
+      </td>
       <td><input class="input input-sm" style="width:82px;" value="${esc(l.lane)}" oninput="updateLane(${i},'lane',this.value)" /></td>
-      <td><input class="input input-sm" value="${esc(l.sample)}" oninput="updateLane(${i},'sample',this.value)" /></td>
-      <td><input class="input input-sm" style="width:92px;" value="${esc(l.vol)}" placeholder="如 12 µL" oninput="updateLane(${i},'vol',this.value)" /></td>
-      <td><input class="input input-sm" style="${isMarker ? 'width:115px;background:#f1f5f9;color:#94a3b8;' : 'width:115px;'}" value="${esc(l.expectedKda || '')}" placeholder="${isMarker ? 'Marker 標準梯' : '如 45 或 45,28'}" ${isMarker ? 'disabled' : ''} oninput="updateLane(${i},'expectedKda',this.value)" /></td>
+      <td><input class="input input-sm" value="${esc(l.sample)}" placeholder="含 SU 或 Pellet 自動帶入體積" oninput="updateLane(${i},'sample',this.value)" /></td>
+      <td><input id="sds-vol-${i}" class="input input-sm" style="width:96px;" value="${esc(l.vol)}" placeholder="自動帶入/手動" oninput="updateLane(${i},'vol',this.value)" /></td>
+      <td><input id="sds-kda-${i}" class="input input-sm" style="${isMarker ? 'width:115px;background:#f1f5f9;color:#94a3b8;' : 'width:115px;'}" value="${esc(l.expectedKda || '')}" placeholder="${isMarker ? 'Marker 標準梯' : '如 45 或 45,28'}" ${isMarker ? 'disabled' : ''} oninput="updateLane(${i},'expectedKda',this.value)" /></td>
       <td><input class="input input-sm" value="${esc(l.note)}" oninput="updateLane(${i},'note',this.value)" /></td>
       <td class="no-print"><button class="btn btn-danger btn-xs" onclick="removeLane(${i})">✕</button></td>
     </tr>`;
@@ -1620,9 +1642,9 @@ function renderProduction(nb) {
         </div>
       </div>
       <div class="table-wrap">
-        <table style="min-width:600px;">
-          <thead><tr><th>Lane</th><th>樣品名稱</th><th>Loading 體積</th><th>預期片段 (kDa)</th><th>備註</th><th class="no-print"></th></tr></thead>
-          <tbody>${laneRows || `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:16px;">尚未新增 Lane，可點擊右上角「＋ 新增 Lane」或於上方按「⬇️ 一鍵帶入上方收菌菌株」</td></tr>`}</tbody>
+        <table id="sds-lanes-table" style="min-width:640px;">
+          <thead><tr><th class="no-print" style="width:32px;text-align:center;" title="上下拖動排序">⇅</th><th>Lane</th><th>樣品名稱</th><th>Loading 體積</th><th>預期片段 (kDa)</th><th>備註</th><th class="no-print"></th></tr></thead>
+          <tbody id="sds-lanes-tbody">${laneRows || `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:16px;">尚未新增 Lane，可點擊右上角「＋ 新增 Lane」或於上方按「⬇️ 一鍵帶入上方收菌菌株」</td></tr>`}</tbody>
         </table>
       </div>
       <div id="sds-gel-sim-wrap" style="margin-top:14px;">${renderSdsGelSimHtml(nb)}</div>
@@ -1790,11 +1812,13 @@ function resetBioRadCurve() {
   showToast('已重設為 y = 0.8808x + 0.0601');
 }
 function updateBioRow(idx, key, val, recalc = false) {
-  getActiveNb().biorad.rows[idx][key] = val;
+  const nb = getActiveNb();
+  nb.biorad.rows[idx][key] = val;
   persistLocal(true);
   if (recalc) refreshBioRadRowCalc(idx);
+  else if (key === 'name') autoSyncSdsLaneVolumes(nb, true);
 }
-function refreshBioRadRowCalc(i) {
+function refreshBioRadRowCalc(i, skipSdsSync = false) {
   const nb = getActiveNb();
   const br = nb.biorad || { slope: 0.8808, intercept: 0.0601, targetUg: 20, sbFactor: 0.8, rows: [] };
   const row = br.rows[i];
@@ -1808,10 +1832,13 @@ function refreshBioRadRowCalc(i) {
   if (elOrig) elOrig.textContent = c.origConcStr;
   if (elLoad) elLoad.textContent = `${c.loadUlStr} µL`;
   if (elSt) elSt.innerHTML = c.statusTag;
+  if (!skipSdsSync) autoSyncSdsLaneVolumes(nb, true);
 }
 function refreshBioRadTableCalcs() {
-  const rows = (getActiveNb().biorad && getActiveNb().biorad.rows) || [];
-  for (let i = 0; i < rows.length; i++) refreshBioRadRowCalc(i);
+  const nb = getActiveNb();
+  const rows = (nb.biorad && nb.biorad.rows) || [];
+  for (let i = 0; i < rows.length; i++) refreshBioRadRowCalc(i, true);
+  autoSyncSdsLaneVolumes(nb, true);
 }
 function addBioRow() {
   const rows = getActiveNb().biorad.rows;
@@ -1824,26 +1851,191 @@ function removeBioRow(idx) {
   persistLocal(true);
   renderAll();
 }
+function resolveAutoLaneVol(sampleName, nb) {
+  const s = String(sampleName || '').trim();
+  if (!s) return '';
+  if (/pellet/i.test(s)) return '2 µL';
+  if (/marker|ladder/i.test(s)) return '5 µL';
+
+  const br = nb && nb.biorad;
+  if (!br || !Array.isArray(br.rows) || !br.rows.length) return '';
+
+  const norm = (txt) => String(txt || '').toLowerCase().replace(/[\s()（）\-_]/g, '');
+  const stripSu = (txt) => norm(txt).replace(/su$/i, '');
+
+  const sNorm = norm(s);
+  const sBase = stripSu(s);
+  let matched = br.rows.find(r => norm(r.name) === sNorm);
+  if (!matched && /su |\(su\)|上清/i.test(s)) {
+    matched = br.rows.find(r => stripSu(r.name) === sBase && sBase.length > 0);
+  }
+  if (!matched) {
+    matched = br.rows.find(r => stripSu(r.name) === sBase && sBase.length > 0);
+  }
+  if (matched) {
+    const calc = calcBioRadRow(matched, br);
+    if (calc.loadUlStr && calc.loadUlStr !== '-') return `${calc.loadUlStr} µL`;
+  }
+  return '';
+}
+
+function autoSyncSdsLaneVolumes(nb, updateDom = true) {
+  if (!nb || nb.type !== 'production' || !Array.isArray(nb.sdsLanes)) return;
+  let changed = false;
+  nb.sdsLanes.forEach((l, i) => {
+    if (l.volManual && String(l.vol || '').trim() !== '') return;
+    const autoVol = resolveAutoLaneVol(l.sample, nb);
+    if (autoVol && l.vol !== autoVol) {
+      l.vol = autoVol;
+      changed = true;
+      if (updateDom) {
+        const inp = document.getElementById(`sds-vol-${i}`);
+        if (inp && document.activeElement !== inp) inp.value = autoVol;
+      }
+    }
+  });
+  if (changed && updateDom) updateSdsGelSim();
+}
+
 function syncHarvestToBioRad() {
   const nb = getActiveNb();
-  nb.biorad.rows = (nb.strains || []).map(s => ({ name: `${s.name} (SU)`, od595: '', dil: 4, note: '' }));
-  nb.sdsLanes = [{ lane: 'Lane 1', sample: 'Protein Marker', vol: '5 µL', expectedKda: '', note: '' }];
+  const prevRows = (nb.biorad && nb.biorad.rows) || [];
+  nb.biorad.rows = (nb.strains || []).map(s => {
+    const targetName = `${s.name} (SU)`;
+    const existing = prevRows.find(r => (r.name || '').trim().toLowerCase() === targetName.toLowerCase());
+    return existing ? { ...existing } : { name: targetName, od595: '', dil: 4, note: '' };
+  });
+  nb.sdsLanes = [{ lane: 'Lane 1', sample: 'Protein Marker', vol: '5 µL', volManual: false, expectedKda: '', note: '' }];
   let laneIdx = 2;
   (nb.strains || []).forEach(s => {
-    nb.sdsLanes.push({ lane: `Lane ${laneIdx++}`, sample: `${s.name} (SU)`, vol: '', expectedKda: '', note: '' });
-    nb.sdsLanes.push({ lane: `Lane ${laneIdx++}`, sample: `${s.name} (Pellet)`, vol: '2 µL', expectedKda: '', note: '' });
+    const suName = `${s.name} (SU)`;
+    nb.sdsLanes.push({ lane: `Lane ${laneIdx++}`, sample: suName, vol: resolveAutoLaneVol(suName, nb), volManual: false, expectedKda: '', note: '' });
+    nb.sdsLanes.push({ lane: `Lane ${laneIdx++}`, sample: `${s.name} (Pellet)`, vol: '2 µL', volManual: false, expectedKda: '', note: '' });
   });
   persistLocal(true);
   renderAll();
-  showToast('已同步收菌菌株至 BIO-RAD 與 SDS-PAGE 表格');
+  showToast('已同步收菌菌株至 BIO-RAD 與 SDS-PAGE（自動帶入 SU / Pellet 體積）');
 }
+
 function updateLane(idx, key, val) {
   const nb = getActiveNb();
-  nb.sdsLanes[idx][key] = val;
+  const lane = nb.sdsLanes[idx];
+  if (!lane) return;
+  lane[key] = val;
+  if (key === 'vol') {
+    lane.volManual = String(val || '').trim() !== '';
+  }
+  if (key === 'sample') {
+    const isMarker = /marker|ladder/i.test(val || '');
+    const kdaInp = document.getElementById(`sds-kda-${idx}`);
+    if (kdaInp) {
+      kdaInp.disabled = isMarker;
+      kdaInp.placeholder = isMarker ? 'Marker 標準梯' : '如 45 或 45,28';
+      kdaInp.style.background = isMarker ? '#f1f5f9' : '';
+      kdaInp.style.color = isMarker ? '#94a3b8' : '';
+    }
+    if (!lane.volManual || String(lane.vol || '').trim() === '') {
+      const autoVol = resolveAutoLaneVol(val, nb);
+      if (autoVol) {
+        lane.vol = autoVol;
+        const volInp = document.getElementById(`sds-vol-${idx}`);
+        if (volInp) volInp.value = autoVol;
+      }
+    }
+  }
   persistLocal(true);
-  if (key === 'sample' || key === 'expectedKda' || key === 'lane') {
+  if (key === 'sample' || key === 'expectedKda' || key === 'lane' || key === 'vol') {
     updateSdsGelSim();
   }
+}
+
+// --- SDS-PAGE Lane 上下拖動排序（支援滑鼠 + 手機觸控） ---
+let sdsDragSrcIdx = null;
+
+function reorderSdsLanes(fromIdx, toIdx) {
+  const nb = getActiveNb();
+  if (!nb || !Array.isArray(nb.sdsLanes)) return;
+  if (fromIdx === null || toIdx === null || fromIdx === toIdx) return;
+  if (fromIdx < 0 || toIdx < 0 || fromIdx >= nb.sdsLanes.length || toIdx >= nb.sdsLanes.length) return;
+  const [moved] = nb.sdsLanes.splice(fromIdx, 1);
+  nb.sdsLanes.splice(toIdx, 0, moved);
+  nb.sdsLanes.forEach((l, i) => {
+    if (!l.lane || /^Lane\s*\d+$/i.test(l.lane.trim())) {
+      l.lane = `Lane ${i + 1}`;
+    }
+  });
+  persistLocal(true);
+  renderAll();
+}
+
+function onLaneDragStart(ev, idx) {
+  sdsDragSrcIdx = idx;
+  ev.dataTransfer.effectAllowed = 'move';
+  ev.dataTransfer.setData('text/plain', String(idx));
+  if (ev.currentTarget) ev.currentTarget.classList.add('sds-row-dragging');
+}
+function onLaneDragOver(ev, idx) {
+  ev.preventDefault();
+  ev.dataTransfer.dropEffect = 'move';
+  if (sdsDragSrcIdx === null || sdsDragSrcIdx === idx) return;
+  if (ev.currentTarget) ev.currentTarget.classList.add('sds-row-over');
+}
+function onLaneDragLeave(ev) {
+  if (ev.currentTarget) ev.currentTarget.classList.remove('sds-row-over');
+}
+function onLaneDrop(ev, idx) {
+  ev.preventDefault();
+  if (ev.currentTarget) ev.currentTarget.classList.remove('sds-row-over');
+  const fromIdx = sdsDragSrcIdx !== null ? sdsDragSrcIdx : parseInt(ev.dataTransfer.getData('text/plain'), 10);
+  sdsDragSrcIdx = null;
+  if (!isNaN(fromIdx) && fromIdx !== idx) {
+    reorderSdsLanes(fromIdx, idx);
+  }
+}
+function onLaneDragEnd(ev) {
+  sdsDragSrcIdx = null;
+  document.querySelectorAll('#sds-lanes-tbody tr').forEach(tr => {
+    tr.classList.remove('sds-row-dragging', 'sds-row-over');
+  });
+}
+
+let sdsTouchSrcIdx = null;
+let sdsTouchTargetIdx = null;
+function onLaneTouchStart(ev, idx) {
+  sdsTouchSrcIdx = idx;
+  sdsTouchTargetIdx = idx;
+  const tr = ev.currentTarget.closest('tr');
+  if (tr) tr.classList.add('sds-row-dragging');
+
+  const onMove = (mEv) => {
+    if (sdsTouchSrcIdx === null) return;
+    mEv.preventDefault();
+    const touch = mEv.touches[0];
+    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+    const overTr = el ? el.closest('#sds-lanes-tbody tr') : null;
+    document.querySelectorAll('#sds-lanes-tbody tr').forEach(r => r.classList.remove('sds-row-over'));
+    if (overTr && overTr.dataset.laneIdx !== undefined) {
+      const tIdx = parseInt(overTr.dataset.laneIdx, 10);
+      sdsTouchTargetIdx = tIdx;
+      if (tIdx !== sdsTouchSrcIdx) overTr.classList.add('sds-row-over');
+    }
+  };
+  const onEnd = () => {
+    document.removeEventListener('touchmove', onMove);
+    document.removeEventListener('touchend', onEnd);
+    document.removeEventListener('touchcancel', onEnd);
+    const from = sdsTouchSrcIdx;
+    const to = sdsTouchTargetIdx;
+    sdsTouchSrcIdx = null;
+    sdsTouchTargetIdx = null;
+    document.querySelectorAll('#sds-lanes-tbody tr').forEach(r => r.classList.remove('sds-row-dragging', 'sds-row-over'));
+    if (from !== null && to !== null && from !== to) {
+      reorderSdsLanes(from, to);
+    }
+  };
+  document.addEventListener('touchmove', onMove, { passive: false });
+  document.addEventListener('touchend', onEnd);
+  document.addEventListener('touchcancel', onEnd);
 }
 function addLane() {
   const lanes = getActiveNb().sdsLanes;
