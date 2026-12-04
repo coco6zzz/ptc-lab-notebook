@@ -3,6 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#0f4c81" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="PTC 紀錄本" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <title>PTC 個人實驗紀錄本（雲端 Excel 同步版）</title>
   <!-- Google Identity Services (OAuth 2.0) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -271,9 +278,95 @@
       box-shadow: 0 8px 20px rgba(0,0,0,0.2);
     }
 
+
+    /* Meeting Report Overlay */
+    .report-overlay {
+      position: fixed; inset: 0; z-index: 200;
+      background: #e2e8f0; overflow-y: auto;
+      padding: 64px 16px 40px;
+    }
+    .report-topbar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 210;
+      background: #0f172a; color: #fff;
+      padding: 10px 18px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
+      box-shadow: 0 4px 16px rgba(15,23,42,0.25);
+    }
+    .report-sheet {
+      max-width: 860px; margin: 0 auto;
+      background: #ffffff; color: #0f172a;
+      border-radius: 12px; padding: 28px 32px;
+      box-shadow: 0 12px 35px rgba(15,23,42,0.14);
+    }
+    .report-sheet h1 { font-size: 22px; color: var(--primary); margin-bottom: 6px; }
+    .report-meta-bar {
+      display: flex; flex-wrap: wrap; gap: 14px;
+      font-size: 12.5px; color: #475569;
+      padding-bottom: 12px; margin-bottom: 16px;
+      border-bottom: 2px solid var(--primary);
+    }
+    .report-sec { margin-bottom: 18px; break-inside: avoid; }
+    .report-sec-title {
+      font-size: 14.5px; font-weight: 800; color: var(--primary);
+      border-left: 4px solid var(--teal); padding-left: 8px;
+      margin-bottom: 8px;
+    }
+    .report-notes {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;
+      padding: 10px 12px; font-size: 13px; white-space: pre-wrap; color: #1e293b;
+    }
+    .report-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 0; }
+    .report-table th {
+      background: #f1f5f9; color: var(--primary); font-weight: 800;
+      padding: 7px 8px; border: 1px solid #cbd5e1; text-align: left;
+    }
+    .report-table td { padding: 6px 8px; border: 1px solid #e2e8f0; vertical-align: middle; }
+    .report-photo-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+    }
+    .report-photo-item {
+      border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden;
+      background: #fff; break-inside: avoid;
+    }
+    .report-photo-item img { width: 100%; max-height: 290px; object-fit: contain; background: #f8fafc; display: block; }
+    .report-photo-cap { padding: 6px 10px; font-size: 12px; font-weight: 700; color: #334155; border-top: 1px solid #e2e8f0; text-align: center; }
+
+    /* Real Gel Annotator */
+    .gel-annot-box {
+      margin-top: 14px; background: #f0f9ff; border: 1.5px solid #bae6fd;
+      border-radius: 12px; padding: 14px;
+    }
+    .gel-annot-controls {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px; margin: 10px 0; background: #fff;
+      padding: 10px 12px; border-radius: 10px; border: 1px solid #e2e8f0;
+    }
+    .gel-annot-controls label { display: block; font-size: 11.5px; font-weight: 700; color: #334155; margin-bottom: 3px; }
+    .gel-annot-controls input[type="range"] { width: 100%; accent-color: var(--primary); }
+    .gel-canvas-wrap {
+      overflow-x: auto; background: #fff; border: 1px solid #cbd5e1;
+      border-radius: 10px; padding: 8px; text-align: center;
+    }
+    .gel-canvas-wrap canvas { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+
+    @media (max-width: 640px) {
+      .report-sheet { padding: 18px 14px; }
+      .report-photo-grid { grid-template-columns: 1fr; }
+    }
+
     @media print {
-      .navbar, .cloud-bar, .timer-bar, .no-print { display: none !important; }
+      .navbar, .cloud-bar, .timer-bar, .no-print, .report-topbar { display: none !important; }
       body { background: #fff; padding: 0; }
+      body.report-printing > *:not(#meeting-report-overlay) { display: none !important; }
+      body.report-printing #meeting-report-overlay {
+        position: static !important; background: #fff !important;
+        padding: 0 !important; overflow: visible !important; display: block !important;
+      }
+      body.report-printing .report-sheet {
+        box-shadow: none !important; border-radius: 0 !important;
+        padding: 0 !important; max-width: 100% !important;
+      }
       .card { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; }
     }
   </style>
@@ -293,8 +386,9 @@
     </div>
     <div class="nav-right">
       <span id="sync-status" class="sync-pill">🟢 本機已即時同步</span>
+      <button class="btn btn-outline btn-sm" onclick="openContinueModal()" title="將目前菌株清單一鍵帶入下一個實驗紀錄本">➡️ 帶入菌株接續</button>
       <button class="btn btn-teal btn-sm" onclick="exportCurrentXlsxLocal()" title="下載成 Excel 檔到電腦/手機">⬇️ 下載 .xlsx</button>
-      <button class="btn btn-outline btn-sm" onclick="window.print()">🖨️ 列印</button>
+      <button class="btn btn-primary btn-sm" onclick="openMeetingReport()" title="隱藏 SOP 與輸入框，產生乾淨 Meeting A4 報告 / PDF">📊 Meeting 報告</button>
       <button class="btn btn-outline btn-sm" onclick="openSettingsModal()" title="設定 Google Client ID 與返回網址">⚙️</button>
     </div>
   </header>
@@ -476,6 +570,72 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- Modal: Cross-Experiment 1-Click Continuation -->
+  <div id="modal-continue" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal('modal-continue')">
+    <div class="modal" style="max-width:560px;">
+      <div class="modal-header">
+        <div class="modal-title">➡️ 跨實驗一鍵接續（帶入菌株開新紀錄本）</div>
+        <button class="btn btn-outline btn-xs" onclick="closeModal('modal-continue')">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+        <div style="font-size:12.5px;color:var(--muted);">
+          勾選要帶入下一個實驗的菌株，並選擇目標實驗範本（會自動繼承實驗者與專案標籤，並在備註紀錄來源）：
+        </div>
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+            <strong style="font-size:13px;color:var(--primary);">1. 選擇要帶入的菌株</strong>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-outline btn-xs" onclick="toggleAllContinueStrains(true)">全選</button>
+              <button type="button" class="btn btn-outline btn-xs" onclick="toggleAllContinueStrains(false)">全不選</button>
+            </div>
+          </div>
+          <div id="continue-strain-list" style="max-height:190px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:8px;background:#f8fafc;"></div>
+        </div>
+        <div>
+          <strong style="font-size:13px;color:var(--primary);display:block;margin-bottom:8px;">2. 點選下一個實驗範本（立即建立並帶入）</strong>
+          <div class="tpl-choice-grid">
+            <button class="tpl-choice" onclick="executeContinueExperiment('plasmid')">
+              <h4>💍 抽質體 (FavorPrep)</h4>
+              <p>帶入菌株至質體定量表（預設洗脫 60 µL）。</p>
+            </button>
+            <button class="tpl-choice" onclick="executeContinueExperiment('chromosome')">
+              <h4>🧵 抽染色體 (Chromosome)</h4>
+              <p>帶入菌株至染色體定量表（預設洗脫 200 µL）。</p>
+            </button>
+            <button class="tpl-choice" onclick="executeContinueExperiment('production')">
+              <h4>🏭 生產測試紀錄本</h4>
+              <p>帶入菌株至收菌與稀釋表（預設 10x / 回溶 OD 20）。</p>
+            </button>
+            <button class="tpl-choice" onclick="executeContinueExperiment('transformation')">
+              <h4>🧬 大腸桿菌轉型</h4>
+              <p>帶入菌株至多菌株轉型與 OD₅₅₀ 轉養表。</p>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-screen Overlay: Meeting Report Mode (No SOP) -->
+  <div id="meeting-report-overlay" class="report-overlay hidden">
+    <div class="report-topbar no-print">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <strong style="font-size:14.5px;">📊 Meeting 報告模式（已排除 SOP 步驟）</strong>
+        <label id="rep-opt-sim-wrap" style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+          <input type="checkbox" id="rep-opt-sim" checked onchange="renderMeetingReportContent()" /> 顯示模擬膠圖
+        </label>
+        <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+          <input type="checkbox" id="rep-opt-empty" onchange="renderMeetingReportContent()" /> 顯示空白列
+        </label>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button class="btn btn-teal btn-sm" onclick="printMeetingReport()">🖨️ 列印 / 存成 PDF</button>
+        <button class="btn btn-outline btn-sm" onclick="closeMeetingReport()">✕ 關閉預覽</button>
+      </div>
+    </div>
+    <div id="meeting-report-sheet" class="report-sheet"></div>
   </div>
 
 <script>
@@ -1229,6 +1389,9 @@ function renderAll() {
   else if (nb.type === 'production') container.innerHTML = renderProduction(nb);
 
   renderPhotos(nb);
+  if (nb.type === 'production' && typeof drawRealGelCanvas === 'function') {
+    setTimeout(() => drawRealGelCanvas(), 20);
+  }
 }
 
 function updateMeta(field, val) {
@@ -1648,6 +1811,7 @@ function renderProduction(nb) {
         </table>
       </div>
       <div id="sds-gel-sim-wrap" style="margin-top:14px;">${renderSdsGelSimHtml(nb)}</div>
+      <div id="real-gel-annot-wrap">${renderRealGelAnnotHtml(nb)}</div>
     </section>
 
     ${renderSopSection('📋 大腸桿菌收菌、破菌與定量標準流程', TEMPLATES.production.steps, nb.checks)}
@@ -2084,6 +2248,7 @@ function setSdsGelPct(pct) {
 function updateSdsGelSim() {
   const wrap = document.getElementById('sds-gel-sim-wrap');
   if (wrap) wrap.innerHTML = renderSdsGelSimHtml(getActiveNb());
+  if (typeof drawRealGelCanvas === 'function') drawRealGelCanvas();
 }
 function parseKdaList(str) {
   if (!str) return [];
@@ -2428,6 +2593,542 @@ function goBackToMainApp() {
   if (STATE.config.mainAppUrl) window.location.href = STATE.config.mainAppUrl;
 }
 function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+
+// ============================================================================
+// ➡️ 跨實驗一鍵接續（帶入菌株開新紀錄本）
+// ============================================================================
+function getCurrentStrainNamesForContinue(nb) {
+  if (!nb) return [];
+  const names = [];
+  const seen = new Set();
+  (nb.strains || []).forEach(s => {
+    const n = String(s.name || '').trim();
+    if (n && !seen.has(n)) { seen.add(n); names.push(n); }
+  });
+  if (!names.length && nb.type === 'production' && nb.biorad && Array.isArray(nb.biorad.rows)) {
+    nb.biorad.rows.forEach(r => {
+      const n = String(r.name || '').replace(/\s*\(SU\)\s*$/i, '').trim();
+      if (n && !seen.has(n)) { seen.add(n); names.push(n); }
+    });
+  }
+  return names;
+}
+
+function openContinueModal() {
+  const nb = getActiveNb();
+  const names = getCurrentStrainNamesForContinue(nb);
+  const listEl = document.getElementById('continue-strain-list');
+  if (!names.length) {
+    listEl.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:8px;">目前紀錄本尚未填寫菌株名稱（仍可直接點下方範本建立空白紀錄本，並繼承實驗者與專案標籤）。</div>';
+  } else {
+    listEl.innerHTML = names.map((n, i) => `
+      <label style="display:flex;align-items:center;gap:8px;padding:5px 6px;border-bottom:1px solid #e2e8f0;font-size:13px;cursor:pointer;">
+        <input type="checkbox" class="cont-strain-chk" value="${esc(n)}" checked style="width:16px;height:16px;accent-color:var(--teal);" />
+        <span style="font-weight:700;color:var(--text);">${i + 1}. ${esc(n)}</span>
+      </label>
+    `).join('');
+  }
+  document.getElementById('modal-continue').classList.remove('hidden');
+}
+
+function toggleAllContinueStrains(checked) {
+  document.querySelectorAll('.cont-strain-chk').forEach(chk => { chk.checked = checked; });
+}
+
+function executeContinueExperiment(targetType) {
+  const prev = getActiveNb();
+  const selected = Array.from(document.querySelectorAll('.cont-strain-chk:checked')).map(el => el.value);
+  const nextNb = makeDefaultNotebook(targetType);
+  nextNb.operator = (prev && prev.operator) || GOOGLE_AUTH.userName || '';
+  nextNb.project = (prev && prev.project) || '';
+  nextNb.notes = prev ? `承接自：${prev.title || '前次實驗'} (${prev.date || ''})` : '';
+
+  selected.forEach(name => {
+    if (targetType === 'transformation') {
+      nextNb.strains.push({ name, host: 'DH5α', dna: '', od10x: '', odPost: '', note: '' });
+    } else if (targetType === 'plasmid') {
+      nextNb.strains.push({ name, conc: '', vol: 60, a260_280: '', a260_230: '', storage: '-20°C', note: '' });
+    } else if (targetType === 'chromosome') {
+      nextNb.strains.push({ name, gram: '陰性 (E. coli)', conc: '', vol: 200, a260_280: '', a260_230: '', note: '' });
+    } else if (targetType === 'production') {
+      nextNb.strains.push({ name, odCult: '', dilCult: 10, dilCultCustom: false, odResus: '20', note: '' });
+    }
+  });
+
+  STATE.notebooks[nextNb.id] = nextNb;
+  STATE.activeId = nextNb.id;
+  persistLocal(true);
+  renderAll();
+  closeModal('modal-continue');
+  showToast(`已帶入 ${selected.length} 株菌株並建立「${TEMPLATES[targetType].label}」`);
+}
+
+// ============================================================================
+// 📊 Meeting 報告模式（不含 SOP，乾淨 A4 排版與 PDF 輸出）
+// ============================================================================
+function openMeetingReport() {
+  const nb = getActiveNb();
+  if (!nb) return;
+  const simWrap = document.getElementById('rep-opt-sim-wrap');
+  if (simWrap) simWrap.classList.toggle('hidden', nb.type !== 'production');
+  renderMeetingReportContent();
+  document.getElementById('meeting-report-overlay').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeMeetingReport() {
+  document.getElementById('meeting-report-overlay').classList.add('hidden');
+  document.body.classList.remove('report-printing');
+  document.body.style.overflow = '';
+}
+
+function printMeetingReport() {
+  document.body.classList.add('report-printing');
+  setTimeout(() => {
+    window.print();
+    setTimeout(() => document.body.classList.remove('report-printing'), 400);
+  }, 80);
+}
+
+function renderMeetingReportContent() {
+  const nb = getActiveNb();
+  if (!nb) return;
+  const tpl = TEMPLATES[nb.type];
+  const showSim = document.getElementById('rep-opt-sim')?.checked ?? true;
+  const showEmpty = document.getElementById('rep-opt-empty')?.checked ?? false;
+
+  let bodyHtml = '';
+
+  // 1. 實驗目的與總備註
+  if ((nb.notes || '').trim()) {
+    bodyHtml += `
+      <div class="report-sec">
+        <div class="report-sec-title">實驗目的與結果摘要</div>
+        <div class="report-notes">${esc(nb.notes)}</div>
+      </div>`;
+  }
+
+  // 2. 各範本核心數據表（不含 SOP）
+  if (nb.type === 'transformation') {
+    const rows = (nb.strains || []).filter(r => showEmpty || r.name || r.dna || r.od10x || r.odPost || r.note);
+    if (rows.length) {
+      const trs = rows.map(r => {
+        const d10 = parseFloat(r.od10x);
+        const orig = (!isNaN(d10) && d10 > 0) ? (d10 * 10) : null;
+        const volUl = orig ? ((0.5 / orig) * 1000).toFixed(1) + ' µL' : '-';
+        const post = parseFloat(r.odPost);
+        const st = isNaN(post) ? '-' : (post >= 0.3 && post <= 0.5 ? '✓ 達標' : (post < 0.3 ? '偏低' : '偏高'));
+        return `<tr>
+          <td><strong>${esc(r.name)}</strong></td><td>${esc(r.host)}</td><td>${esc(r.dna || '-')}</td>
+          <td>${esc(r.od10x || '-')}</td><td>${orig ? orig.toFixed(2) : '-'}</td><td>${volUl}</td>
+          <td>${esc(r.odPost || '-')}</td><td>${st}</td><td>${esc(r.note || '')}</td>
+        </tr>`;
+      }).join('');
+      bodyHtml += `
+        <div class="report-sec">
+          <div class="report-sec-title">多菌株轉型與 OD₅₅₀ 轉養數據（${nb.mode === 'commercial' ? '商用 Competent Cell' : '自製 Competent Cell'}）</div>
+          <table class="report-table">
+            <thead><tr><th>菌株/樣品</th><th>宿主菌</th><th>轉型 DNA</th><th>10x OD₅₅₀</th><th>原始 OD</th><th>轉養原液</th><th>轉養後 OD</th><th>判定</th><th>備註</th></tr></thead>
+            <tbody>${trs}</tbody>
+          </table>
+        </div>`;
+    }
+  } else if (nb.type === 'plasmid' || nb.type === 'chromosome') {
+    const isChr = nb.type === 'chromosome';
+    const rows = (nb.strains || []).filter(r => showEmpty || r.name || r.conc || r.a260_280 || r.note);
+    if (rows.length) {
+      const trs = rows.map(r => {
+        const c = parseFloat(r.conc), v = parseFloat(r.vol);
+        const ug = (!isNaN(c) && !isNaN(v)) ? ((c * v) / 1000).toFixed(2) : '-';
+        const ratio = parseFloat(r.a260_280);
+        const judge = isNaN(ratio) ? '-' : (ratio >= 1.8 && ratio <= 2.0 ? '純度佳' : '留意純度');
+        return `<tr>
+          <td><strong>${esc(r.name)}</strong></td>
+          ${isChr ? `<td>${esc(r.gram)}</td>` : ''}
+          <td>${esc(r.conc || '-')}</td><td>${esc(r.vol || '-')}</td><td><strong>${ug}</strong></td>
+          <td>${esc(r.a260_280 || '-')} (${judge})</td><td>${esc(r.a260_230 || '-')}</td>
+          ${!isChr ? `<td>${esc(r.storage || '-')}</td>` : ''}
+          <td>${esc(r.note || '')}</td>
+        </tr>`;
+      }).join('');
+      bodyHtml += `
+        <div class="report-sec">
+          <div class="report-sec-title">多菌株 NanoDrop 定量結果</div>
+          <table class="report-table">
+            <thead><tr>
+              <th>樣品名稱</th>${isChr ? '<th>革蘭氏屬性</th>' : ''}<th>濃度 (ng/µL)</th><th>體積 (µL)</th><th>總產量 (µg)</th><th>A260/280</th><th>A260/230</th>${!isChr ? '<th>保存</th>' : ''}<th>備註</th>
+            </tr></thead>
+            <tbody>${trs}</tbody>
+          </table>
+        </div>`;
+    }
+  } else if (nb.type === 'production') {
+    const w = nb.odWave || '550';
+    const sRows = (nb.strains || []).filter(r => showEmpty || r.name || r.odCult || r.note);
+    if (sRows.length) {
+      const trs = sRows.map(r => {
+        const c1 = parseFloat(r.odCult), d1 = parseFloat(r.dilCult) || 10;
+        const orig1 = !isNaN(c1) ? (c1 * d1).toFixed(2) : '-';
+        const resusVal = (r.odResus === undefined) ? '20' : r.odResus;
+        const orig2 = parseFloat(resusVal);
+        let take = '-', buf = '-';
+        if (!isNaN(orig2) && orig2 > 0) {
+          const t = (20 / orig2) * 1000;
+          take = t > 1000 ? 'OD<20 不足' : `${t.toFixed(1)} µL`;
+          buf = t > 1000 ? '-' : `${(1000 - t).toFixed(1)} µL`;
+        }
+        return `<tr>
+          <td><strong>${esc(r.name)}</strong></td><td>${esc(r.odCult || '-')}</td><td>${d1}x</td>
+          <td><strong>${orig1}</strong></td><td>${esc(resusVal)}</td><td>${take}</td><td>${buf}</td><td>${esc(r.note || '')}</td>
+        </tr>`;
+      }).join('');
+      bodyHtml += `
+        <div class="report-sec">
+          <div class="report-sec-title">收菌與 OD<sub>${esc(w)}</sub> = 20 稀釋數據</div>
+          <table class="report-table">
+            <thead><tr><th>菌株名稱</th><th>測得 OD<sub>${esc(w)}</sub></th><th>倍數</th><th>原培養 OD</th><th>回溶 OD<sub>${esc(w)}</sub></th><th>取菌液</th><th>補 Buffer</th><th>備註</th></tr></thead>
+            <tbody>${trs}</tbody>
+          </table>
+        </div>`;
+    }
+
+    const br = nb.biorad || { slope: 0.8808, intercept: 0.0601, targetUg: 20, sbFactor: 0.8, rows: [] };
+    const bRows = (br.rows || []).filter(r => showEmpty || r.name || r.od595 || r.note);
+    if (bRows.length) {
+      const trs = bRows.map(r => {
+        const c = calcBioRadRow(r, br);
+        return `<tr>
+          <td><strong>${esc(r.name)}</strong></td><td>${esc(r.od595 || '-')}</td><td>${esc(r.dil || '-')}x</td>
+          <td>${c.dilConcStr}</td><td><strong>${c.origConcStr}</strong></td><td><strong>${c.loadUlStr} µL</strong></td><td>${esc(c.statusText || '-')}</td><td>${esc(r.note || '')}</td>
+        </tr>`;
+      }).join('');
+      bodyHtml += `
+        <div class="report-sec">
+          <div class="report-sec-title">BIO-RAD 蛋白質定量結果（y = ${br.slope}x + ${br.intercept}，目標 ${br.targetUg} µg）</div>
+          <table class="report-table">
+            <thead><tr><th>樣品名稱</th><th>OD₅₉₅</th><th>稀釋</th><th>稀釋後 (mg/mL)</th><th>原上清 (mg/mL)</th><th>建議 Loading</th><th>狀態</th><th>備註</th></tr></thead>
+            <tbody>${trs}</tbody>
+          </table>
+        </div>`;
+    }
+
+    const lRows = (nb.sdsLanes || []).filter(l => showEmpty || l.sample || l.vol || l.expectedKda || l.note);
+    if (lRows.length) {
+      const trs = lRows.map(l => `<tr>
+        <td><strong>${esc(l.lane)}</strong></td><td>${esc(l.sample || '-')}</td><td>${esc(l.vol || '-')}</td>
+        <td>${esc(l.expectedKda || '-')}</td><td>${esc(l.note || '')}</td>
+      </tr>`).join('');
+      bodyHtml += `
+        <div class="report-sec">
+          <div class="report-sec-title">SDS-PAGE 電泳泳道配置（${esc(nb.sdsGelPct || '12')}% Separating Gel）</div>
+          <table class="report-table">
+            <thead><tr><th>Lane</th><th>樣品名稱</th><th>Loading 體積</th><th>預期片段 (kDa)</th><th>備註</th></tr></thead>
+            <tbody>${trs}</tbody>
+          </table>
+          ${showSim ? `<div style="margin-top:10px;">${renderSdsGelSimHtml(nb)}</div>` : ''}
+        </div>`;
+    }
+  }
+
+  // 3. 實驗照片與標註膠圖
+  const photos = nb.photos || [];
+  if (photos.length) {
+    bodyHtml += `
+      <div class="report-sec">
+        <div class="report-sec-title">實驗照片與電泳膠圖（共 ${photos.length} 張）</div>
+        <div class="report-photo-grid">
+          ${photos.map((p, idx) => `
+            <div class="report-photo-item">
+              <img src="${p.dataUrl}" />
+              <div class="report-photo-cap">Fig ${idx + 1}. ${esc(p.caption || '實驗照片')}</div>
+            </div>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  if (!bodyHtml) {
+    bodyHtml = '<div style="padding:28px;text-align:center;color:var(--muted);font-size:13px;">目前尚無可顯示的實驗數據或照片，請先填寫表格或上傳照片。</div>';
+  }
+
+  document.getElementById('meeting-report-sheet').innerHTML = `
+    <h1>${tpl.icon} ${esc(nb.title || '未命名實驗報告')}</h1>
+    <div class="report-meta-bar">
+      <span><strong>實驗類型：</strong>${esc(tpl.label)}</span>
+      <span><strong>日期：</strong>${esc(nb.date || '-')}</span>
+      <span><strong>實驗者：</strong>${esc(nb.operator || '-')}</span>
+      ${nb.project ? `<span><strong>專案 / 標籤：</strong>${esc(nb.project)}</span>` : ''}
+    </div>
+    ${bodyHtml}
+  `;
+}
+
+// ============================================================================
+// 🖼️ 真實電泳膠圖「自動疊加 Lane 標註」（Canvas 離線高解析引擎）
+// ============================================================================
+let REAL_GEL_IMG = null;
+let REAL_GEL_IMG_NB_ID = null;
+
+function getGelAnnotCfg(nb) {
+  nb.gelAnnot = Object.assign({
+    leftPct: 10,
+    rightPct: 92,
+    topBarH: 76,
+    fontSize: 18,
+    showVol: false,
+    showKda: false,
+    showMarkerAxis: false,
+    markerTopPct: 12,
+    markerBotPct: 88
+  }, nb.gelAnnot || {});
+  return nb.gelAnnot;
+}
+
+function renderRealGelAnnotHtml(nb) {
+  const cfg = getGelAnnotCfg(nb);
+  const hasImg = !!(REAL_GEL_IMG && REAL_GEL_IMG_NB_ID === nb.id);
+  return `
+    <div class="gel-annot-box no-print">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <div>
+          <strong style="font-size:13.5px;color:var(--primary);">🖼️ 真實電泳膠圖「自動疊加 Lane 標註」</strong>
+          <div style="font-size:11.5px;color:var(--muted);">上傳真實膠圖後，自動抓上方最新 Lane 順序排字於圖片正上方（拖動上方 ⋮⋮ 會同步更新）。</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <input id="real-gel-file-input" type="file" accept="image/*" class="hidden" onchange="handleRealGelUpload(event)" />
+          <button type="button" class="btn btn-primary btn-xs" onclick="document.getElementById('real-gel-file-input').click()">📷 ${hasImg ? '更換真實膠圖' : '上傳真實膠圖'}</button>
+          ${hasImg ? `
+            <button type="button" class="btn btn-teal btn-xs" onclick="downloadRealGelPng()">⬇️ 下載標註圖 (.png)</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="saveRealGelToPhotos()">📌 存入紀錄本照片</button>
+          ` : ''}
+        </div>
+      </div>
+
+      ${hasImg ? `
+        <div class="gel-annot-controls">
+          <div>
+            <label>左邊界對齊：<span id="ga-lbl-left">${cfg.leftPct}%</span></label>
+            <input type="range" min="0" max="45" step="1" value="${cfg.leftPct}" oninput="updateGelAnnotCfg('leftPct', Number(this.value))" />
+          </div>
+          <div>
+            <label>右邊界對齊：<span id="ga-lbl-right">${cfg.rightPct}%</span></label>
+            <input type="range" min="55" max="100" step="1" value="${cfg.rightPct}" oninput="updateGelAnnotCfg('rightPct', Number(this.value))" />
+          </div>
+          <div>
+            <label>文字大小：<span id="ga-lbl-font">${cfg.fontSize} px</span></label>
+            <input type="range" min="10" max="36" step="1" value="${cfg.fontSize}" oninput="updateGelAnnotCfg('fontSize', Number(this.value))" />
+          </div>
+          <div>
+            <label>上方標註區高度：<span id="ga-lbl-barh">${cfg.topBarH} px</span></label>
+            <input type="range" min="48" max="150" step="2" value="${cfg.topBarH}" oninput="updateGelAnnotCfg('topBarH', Number(this.value))" />
+          </div>
+          <div style="grid-column:1/-1;display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding-top:4px;border-top:1px dashed #e2e8f0;">
+            <label style="margin:0;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+              <input type="checkbox" ${cfg.showVol ? 'checked' : ''} onchange="updateGelAnnotCfg('showVol', this.checked)" /> 顯示 Loading 體積
+            </label>
+            <label style="margin:0;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+              <input type="checkbox" ${cfg.showKda ? 'checked' : ''} onchange="updateGelAnnotCfg('showKda', this.checked)" /> 顯示預期 kDa
+            </label>
+            <label style="margin:0;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+              <input type="checkbox" ${cfg.showMarkerAxis ? 'checked' : ''} onchange="updateGelAnnotCfg('showMarkerAxis', this.checked, true)" /> 顯示左側 Marker kDa 刻度
+            </label>
+          </div>
+          ${cfg.showMarkerAxis ? `
+            <div>
+              <label>Marker 180 kDa 頂部：<span id="ga-lbl-mtop">${cfg.markerTopPct}%</span></label>
+              <input type="range" min="2" max="45" step="1" value="${cfg.markerTopPct}" oninput="updateGelAnnotCfg('markerTopPct', Number(this.value))" />
+            </div>
+            <div>
+              <label>Marker 10 kDa 底部：<span id="ga-lbl-mbot">${cfg.markerBotPct}%</span></label>
+              <input type="range" min="55" max="98" step="1" value="${cfg.markerBotPct}" oninput="updateGelAnnotCfg('markerBotPct', Number(this.value))" />
+            </div>
+          ` : ''}
+        </div>
+        <div class="gel-canvas-wrap">
+          <canvas id="real-gel-canvas"></canvas>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function handleRealGelUpload(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      const nb = getActiveNb();
+      REAL_GEL_IMG = img;
+      REAL_GEL_IMG_NB_ID = nb.id;
+      const wrap = document.getElementById('real-gel-annot-wrap');
+      if (wrap) wrap.innerHTML = renderRealGelAnnotHtml(nb);
+      drawRealGelCanvas();
+      showToast('已載入真實膠圖！可拉動滑桿微調對齊每個 Lane');
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+  ev.target.value = '';
+}
+
+function updateGelAnnotCfg(key, val, rerenderPanel = false) {
+  const nb = getActiveNb();
+  const cfg = getGelAnnotCfg(nb);
+  cfg[key] = val;
+  persistLocal(true);
+  if (rerenderPanel) {
+    const wrap = document.getElementById('real-gel-annot-wrap');
+    if (wrap) wrap.innerHTML = renderRealGelAnnotHtml(nb);
+  } else {
+    const map = { leftPct: ['ga-lbl-left', '%'], rightPct: ['ga-lbl-right', '%'], fontSize: ['ga-lbl-font', ' px'], topBarH: ['ga-lbl-barh', ' px'], markerTopPct: ['ga-lbl-mtop', '%'], markerBotPct: ['ga-lbl-mbot', '%'] };
+    if (map[key]) {
+      const el = document.getElementById(map[key][0]);
+      if (el) el.textContent = val + map[key][1];
+    }
+  }
+  drawRealGelCanvas();
+}
+
+function drawRealGelCanvas() {
+  const nb = getActiveNb();
+  const canvas = document.getElementById('real-gel-canvas');
+  if (!canvas || !nb || !REAL_GEL_IMG || REAL_GEL_IMG_NB_ID !== nb.id) return;
+
+  const cfg = getGelAnnotCfg(nb);
+  const lanes = nb.sdsLanes || [];
+
+  // Normalize working width to max 1400px for crisp PNG without huge memory
+  const scale = Math.min(1, 1400 / REAL_GEL_IMG.width);
+  const imgW = Math.round(REAL_GEL_IMG.width * scale);
+  const imgH = Math.round(REAL_GEL_IMG.height * scale);
+  const axisW = cfg.showMarkerAxis ? Math.round(Math.max(66, cfg.fontSize * 3.8)) : 0;
+  const barH = Math.round(cfg.topBarH * (imgW / 800));
+  const fSize = Math.round(cfg.fontSize * (imgW / 800));
+
+  canvas.width = axisW + imgW;
+  canvas.height = barH + imgH;
+  const ctx = canvas.getContext('2d');
+
+  // White background for top header & optional left axis
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Draw real gel photo
+  ctx.drawImage(REAL_GEL_IMG, axisW, barH, imgW, imgH);
+
+  // Draw optional left Marker kDa axis
+  if (cfg.showMarkerAxis) {
+    const ladder = [180, 130, 100, 70, 55, 40, 35, 25, 15, 10];
+    const hi = Math.log10(180), lo = Math.log10(10);
+    const topY = barH + (cfg.markerTopPct / 100) * imgH;
+    const botY = barH + (cfg.markerBotPct / 100) * imgH;
+    const mFont = Math.max(11, Math.round(fSize * 0.78));
+    ctx.font = `700 ${mFont}px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#0f4c81';
+    ctx.fillText('kDa', axisW - 8, barH - Math.max(12, mFont * 0.8));
+
+    ladder.forEach(mw => {
+      const rf = (hi - Math.log10(mw)) / (hi - lo);
+      const y = topY + rf * (botY - topY);
+      ctx.fillStyle = mw === 70 ? '#ea580c' : (mw === 25 ? '#0d9488' : '#334155');
+      ctx.fillText(String(mw), axisW - 10, y);
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.lineWidth = Math.max(1.5, imgW / 600);
+      ctx.beginPath();
+      ctx.moveTo(axisW - 6, y);
+      ctx.lineTo(axisW + 4, y);
+      ctx.stroke();
+    });
+  }
+
+  // Draw Lane headers evenly between leftPct and rightPct
+  if (lanes.length) {
+    const xStart = axisW + (cfg.leftPct / 100) * imgW;
+    const xEnd = axisW + (cfg.rightPct / 100) * imgW;
+    const span = Math.max(20, xEnd - xStart);
+    const step = lanes.length > 1 ? span / (lanes.length - 1) : 0;
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+
+    lanes.forEach((l, i) => {
+      const cx = lanes.length > 1 ? (xStart + i * step) : (xStart + span / 2);
+      const laneTag = (l.lane || `L${i + 1}`).replace(/^Lane\s*/i, 'L');
+      const sampleTxt = (l.sample || '').trim();
+      const extraParts = [];
+      if (cfg.showVol && l.vol) extraParts.push(l.vol);
+      if (cfg.showKda && l.expectedKda && !/marker|ladder/i.test(sampleTxt)) extraParts.push(l.expectedKda + 'kDa');
+      const extraTxt = extraParts.join(' · ');
+
+      // Subtle tick mark pointing into gel
+      ctx.strokeStyle = '#0f4c81';
+      ctx.lineWidth = Math.max(1.5, imgW / 550);
+      ctx.beginPath();
+      ctx.moveTo(cx, barH - 6);
+      ctx.lineTo(cx, barH + 3);
+      ctx.stroke();
+
+      let curY = barH - 10;
+      if (extraTxt) {
+        const subF = Math.max(10, Math.round(fSize * 0.72));
+        ctx.font = `600 ${subF}px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif`;
+        ctx.fillStyle = '#0d9488';
+        ctx.fillText(extraTxt, cx, curY);
+        curY -= (subF + 3);
+      }
+      if (sampleTxt) {
+        const sampF = Math.max(11, Math.round(fSize * 0.85));
+        ctx.font = `700 ${sampF}px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif`;
+        ctx.fillStyle = '#1e293b';
+        ctx.fillText(sampleTxt, cx, curY);
+        curY -= (sampF + 3);
+      }
+      ctx.font = `800 ${fSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif`;
+      ctx.fillStyle = '#0f4c81';
+      ctx.fillText(laneTag, cx, curY);
+    });
+  }
+}
+
+function downloadRealGelPng() {
+  const canvas = document.getElementById('real-gel-canvas');
+  if (!canvas) return;
+  const nb = getActiveNb();
+  const link = document.createElement('a');
+  const baseName = (nb.title || 'SDS_PAGE').replace(/[\\/:*?"<>|]/g, '_');
+  link.download = `${baseName}_標註膠圖.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  showToast('已下載高解析度標註膠圖 (.png)');
+}
+
+function saveRealGelToPhotos() {
+  const canvas = document.getElementById('real-gel-canvas');
+  if (!canvas) return;
+  const nb = getActiveNb();
+  // Resize slightly if very wide to keep localStorage & .xlsx fast
+  const maxW = 1000;
+  let dataUrl;
+  if (canvas.width > maxW) {
+    const sc = maxW / canvas.width;
+    const tmp = document.createElement('canvas');
+    tmp.width = Math.round(canvas.width * sc);
+    tmp.height = Math.round(canvas.height * sc);
+    tmp.getContext('2d').drawImage(canvas, 0, 0, tmp.width, tmp.height);
+    dataUrl = tmp.toDataURL('image/jpeg', 0.82);
+  } else {
+    dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+  }
+  nb.photos = nb.photos || [];
+  nb.photos.push({ dataUrl, caption: `SDS-PAGE 標註膠圖 (${nb.sdsGelPct || '12'}% Gel)` });
+  persistLocal(true);
+  renderPhotos(nb);
+  showToast('已將標註膠圖存入本紀錄本照片（同步顯示於 Meeting 報告與雲端 Excel）');
+}
 
 // Init
 loadState();
