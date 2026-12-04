@@ -464,10 +464,10 @@
 
 <script>
 // ============================================================================
-// 🔧 一次性部署設定區（建議填好後再上傳到 GitHub Pages，實驗室成員即可直接登入）
+// 🔧 一次性部署設定區（已填入你的 Google Client ID 與 PTC 實驗室助手網址）
 // ============================================================================
-const 309082464628-nm0prs74oqhhge8n01m218afuhmcb496.apps.googleusercontent.com = '請貼上你的_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
-const https://script.google.com/macros/s/AKfycbxrdbbfYl6MskcHB-nlFF1Ssa_kFWkW2tyq63Cwh0wfBWIRA8eNc2yVrPO-j61QoK3bpQ/exec     = ''; // 可貼上你的 PTC實驗室助手 Apps Script 網址
+const DEFAULT_GOOGLE_CLIENT_ID = '309082464628-nm0prs74oqhhge8n01m218afuhmcb496.apps.googleusercontent.com';
+const DEFAULT_MAIN_APP_URL     = 'https://script.google.com/macros/s/AKfycbxrdbbfYl6MskcHB-nlFF1Ssa_kFWkW2tyq63Cwh0wfBWIRA8eNc2yVrPO-j61QoK3bpQ/exec';
 const DEFAULT_DRIVE_FOLDER     = 'PTC_個人實驗紀錄本';
 const DRIVE_SCOPE              = 'https://www.googleapis.com/auth/drive.file';
 const STORAGE_KEY_NBS          = 'ptc_nb_v2_notebooks';
@@ -670,6 +670,9 @@ function loadState() {
       STATE.config = { ...STATE.config, ...parsed };
       if (!STATE.config.clientId || STATE.config.clientId.includes('請貼上')) {
         STATE.config.clientId = DEFAULT_GOOGLE_CLIENT_ID;
+      }
+      if (!STATE.config.mainAppUrl) {
+        STATE.config.mainAppUrl = DEFAULT_MAIN_APP_URL;
       }
     }
     const nbsRaw = localStorage.getItem(STORAGE_KEY_NBS);
