@@ -294,8 +294,11 @@
         登入你的 Google 帳號後，紀錄本將自動存成 <code>.xlsx</code> Excel 檔至你個人雲端的 <strong>PTC_個人實驗紀錄本</strong> 資料夾，並可隨時讀取雲端檔案繼續編輯。
       </div>
       <div class="cloud-actions">
-        <button id="btn-google-login" class="btn btn-google" onclick="handleGoogleSignIn()">
+        <button id="btn-google-login" class="btn btn-google" onclick="handleGoogleSignIn(false)">
           🔐 登入 Google 帳號
+        </button>
+        <button id="btn-google-switch" class="btn btn-outline btn-sm hidden" onclick="handleGoogleSignIn(true)">
+          🔄 切換帳號
         </button>
         <button id="btn-drive-save" class="btn btn-primary hidden" onclick="saveCurrentToDrive(true)">
           ☁️ 存成 Excel 至雲端
@@ -473,6 +476,7 @@ const DRIVE_SCOPE              = 'https://www.googleapis.com/auth/drive.file';
 const STORAGE_KEY_NBS          = 'ptc_nb_v2_notebooks';
 const STORAGE_KEY_ACTIVE       = 'ptc_nb_v2_active_id';
 const STORAGE_KEY_CFG          = 'ptc_nb_v2_config';
+const STORAGE_KEY_AUTH         = 'ptc_nb_v2_google_auth';
 
 // ============================================================================
 // 📋 四大實驗範本定義（完全對應實驗室 SOP）
@@ -874,7 +878,67 @@ function handleLocalXlsxImport(ev) {
 // ============================================================================
 // ☁️ Google OAuth 2.0 + Google Drive API (.xlsx 雲端資料夾讀寫)
 // ============================================================================
-function handleGoogleSignIn() {
+function saveGoogleAuthCache(expiresInSec = 3500) {
+  try {
+    const payload = {
+      accessToken: GOOGLE_AUTH.accessToken || null,
+      expiresAt: GOOGLE_AUTH.accessToken ? (Date.now() + expiresInSec * 1000) : 0,
+      userEmail: GOOGLE_AUTH.userEmail || null,
+      userName: GOOGLE_AUTH.userName || null,
+      folderId: GOOGLE_AUTH.folderId || null
+    };
+    localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(payload));
+  } catch (e) { console.error(e); }
+}
+
+function clearGoogleAuthCache(keepAccountHint = false) {
+  try {
+    if (keepAccountHint && GOOGLE_AUTH.userEmail) {
+      localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify({
+        accessToken: null,
+        expiresAt: 0,
+        userEmail: GOOGLE_AUTH.userEmail,
+        userName: GOOGLE_AUTH.userName,
+        folderId: GOOGLE_AUTH.folderId
+      }));
+    } else {
+      localStorage.removeItem(STORAGE_KEY_AUTH);
+    }
+  } catch (e) {}
+}
+
+async function restoreGoogleSessionOnLoad() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_AUTH);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (saved.userEmail) GOOGLE_AUTH.userEmail = saved.userEmail;
+    if (saved.userName) GOOGLE_AUTH.userName = saved.userName;
+    if (saved.folderId) GOOGLE_AUTH.folderId = saved.folderId;
+
+    if (saved.accessToken && saved.expiresAt && Date.now() < saved.expiresAt - 60000) {
+      GOOGLE_AUTH.accessToken = saved.accessToken;
+      updateCloudUI();
+      setSyncBadge('ok', `☁️ 已自動恢復連線 (${GOOGLE_AUTH.userName || 'Google'})`);
+      try {
+        if (!GOOGLE_AUTH.folderId) {
+          GOOGLE_AUTH.folderId = await ensureDriveFolder(STATE.config.folderName || DEFAULT_DRIVE_FOLDER);
+        }
+        await refreshDriveFileList();
+      } catch (e) {
+        // Token might have been revoked early; fall back to remembered-account 1-click reconnect
+        GOOGLE_AUTH.accessToken = null;
+        clearGoogleAuthCache(true);
+        updateCloudUI();
+        setSyncBadge('ok', '🟢 本機已即時同步');
+      }
+    } else {
+      updateCloudUI();
+    }
+  } catch (e) { console.error(e); }
+}
+
+function handleGoogleSignIn(forceSelect = false) {
   const clientId = (STATE.config.clientId || '').trim();
   if (!clientId || clientId.includes('請貼上')) {
     alert('尚未設定 Google OAuth Client ID！\n請點擊右上角「⚙️」貼上你的 Client ID，或依照教學貼入 index.html 頂部。');
@@ -894,13 +958,17 @@ function handleGoogleSignIn() {
         return;
       }
       GOOGLE_AUTH.accessToken = tokenResponse.access_token;
-      await onGoogleSignedIn();
+      await onGoogleSignedIn(tokenResponse.expires_in || 3500);
     }
   });
-  GOOGLE_AUTH.tokenClient.requestAccessToken({ prompt: 'select_account' });
+  if (!forceSelect && GOOGLE_AUTH.userEmail) {
+    GOOGLE_AUTH.tokenClient.requestAccessToken({ hint: GOOGLE_AUTH.userEmail, prompt: '' });
+  } else {
+    GOOGLE_AUTH.tokenClient.requestAccessToken({ prompt: 'select_account' });
+  }
 }
 
-async function onGoogleSignedIn() {
+async function onGoogleSignedIn(expiresInSec = 3500) {
   try {
     setSyncBadge('syncing', '⏳ 連線 Google 雲端硬碟...');
     // 1. Get user profile
@@ -919,10 +987,11 @@ async function onGoogleSignedIn() {
     }
     // 2. Ensure dedicated folder exists
     GOOGLE_AUTH.folderId = await ensureDriveFolder(STATE.config.folderName || DEFAULT_DRIVE_FOLDER);
+    saveGoogleAuthCache(expiresInSec);
     updateCloudUI();
     await refreshDriveFileList();
     setSyncBadge('ok', `☁️ 已連線 (${GOOGLE_AUTH.userName || 'Google'})`);
-    showToast(`歡迎 ${GOOGLE_AUTH.userName || ''}！已連線至個人雲端「${STATE.config.folderName}」`);
+    showToast(`歡迎 ${GOOGLE_AUTH.userName || ''}！已記住帳號並連線至個人雲端`);
   } catch (err) {
     console.error(err);
     setSyncBadge('error', '⚠️ 雲端連線失敗');
@@ -939,21 +1008,35 @@ function handleGoogleSignOut() {
   GOOGLE_AUTH.userName = null;
   GOOGLE_AUTH.folderId = null;
   GOOGLE_AUTH.driveFiles = [];
+  clearGoogleAuthCache(false);
   updateCloudUI();
   setSyncBadge('ok', '🟢 本機已即時同步');
-  showToast('已登出 Google 帳號');
+  showToast('已登出並清除記住的 Google 帳號');
 }
 
 function updateCloudUI() {
   const loggedIn = !!GOOGLE_AUTH.accessToken;
-  document.getElementById('btn-google-login').classList.toggle('hidden', loggedIn);
+  const hasRemembered = !loggedIn && !!GOOGLE_AUTH.userEmail;
+  const loginBtn = document.getElementById('btn-google-login');
+  const switchBtn = document.getElementById('btn-google-switch');
+
+  loginBtn.classList.toggle('hidden', loggedIn);
+  if (switchBtn) switchBtn.classList.toggle('hidden', !hasRemembered);
   document.getElementById('btn-drive-save').classList.toggle('hidden', !loggedIn);
   document.getElementById('btn-drive-load').classList.toggle('hidden', !loggedIn);
   document.getElementById('btn-google-logout').classList.toggle('hidden', !loggedIn);
 
+  if (hasRemembered) {
+    loginBtn.textContent = `⚡ 一鍵連線 (${GOOGLE_AUTH.userEmail})`;
+  } else {
+    loginBtn.textContent = '🔐 登入 Google 帳號';
+  }
+
   const infoEl = document.getElementById('cloud-status-text');
   if (loggedIn) {
-    infoEl.innerHTML = `<strong>☁️ 已登入：${esc(GOOGLE_AUTH.userName || '')} (${esc(GOOGLE_AUTH.userEmail || '')})</strong><br>雲端儲存位置：<code>Google 雲端硬碟 / ${esc(STATE.config.folderName)} / *.xlsx</code>（編輯時會自動防閃退並同步至雲端 Excel）`;
+    infoEl.innerHTML = `<strong>☁️ 已登入：${esc(GOOGLE_AUTH.userName || '')} (${esc(GOOGLE_AUTH.userEmail || '')})</strong><br>雲端儲存位置：<code>Google 雲端硬碟 / ${esc(STATE.config.folderName)} / *.xlsx</code>（已記住此帳號，編輯時自動同步）`;
+  } else if (hasRemembered) {
+    infoEl.innerHTML = `<strong>☁️ 已記住帳號：${esc(GOOGLE_AUTH.userName || '')} (${esc(GOOGLE_AUTH.userEmail || '')})</strong><br>Google 安全憑證每小時更新一次，點擊右側「⚡ 一鍵連線」即可免選帳號直接恢復雲端同步。`;
   } else {
     infoEl.innerHTML = `<strong>☁️ Google 雲端 Excel 同步（未登入）</strong><br>登入你的 Google 帳號後，紀錄本將自動存成 <code>.xlsx</code> Excel 檔至你個人雲端的 <strong>${esc(STATE.config.folderName)}</strong> 資料夾，並可隨時讀取雲端檔案繼續編輯。`;
   }
@@ -1020,6 +1103,7 @@ async function saveCurrentToDrive(showAlertToast = true) {
     });
     if (res.status === 401) {
       GOOGLE_AUTH.accessToken = null;
+      clearGoogleAuthCache(true);
       updateCloudUI();
       setSyncBadge('error', '⚠️ 登入逾時，請重新登入');
       return;
@@ -1202,10 +1286,10 @@ function renderTransformation(nb) {
         </td>
         <td><input class="input input-sm" value="${esc(r.dna)}" placeholder="質體/Ligation" oninput="updateStrain(${i},'dna',this.value)" /></td>
         <td><input class="input input-sm" type="number" step="any" value="${esc(r.od10x)}" placeholder="如 0.42" oninput="updateStrain(${i},'od10x',this.value,true)" /></td>
-        <td class="calc-val">${orig ? orig.toFixed(2) : '-'}</td>
-        <td class="calc-val">${volUl ? `${volUl.toFixed(1)} µL (${volMl.toFixed(3)} mL)` : '-'}</td>
-        <td><input class="input input-sm" type="number" step="any" value="${esc(r.odPost)}" placeholder="0.3~0.5" oninput="updateStrain(${i},'odPost',this.value,true)" /></td>
-        <td>${badge}</td>
+        <td class="calc-val" id="tr-orig-${i}">${orig ? orig.toFixed(2) : '-'}</td>
+        <td class="calc-val" id="tr-vol-${i}">${volUl ? `${volUl.toFixed(1)} µL (${volMl.toFixed(3)} mL)` : '-'}</td>
+        <td><input class="input input-sm" type="number" inputmode="decimal" step="any" value="${esc(r.odPost)}" placeholder="0.3~0.5" oninput="updateStrain(${i},'odPost',this.value,true)" /></td>
+        <td id="tr-badge-${i}">${badge}</td>
         <td><input class="input input-sm" value="${esc(r.note)}" placeholder="菌落數/備註" oninput="updateStrain(${i},'note',this.value)" /></td>
         <td class="no-print"><button class="btn btn-danger btn-xs" onclick="removeStrain(${i})">✕</button></td>
       </tr>`;
@@ -1265,9 +1349,9 @@ function renderPlasmid(nb) {
         <td><input class="input input-sm" value="${esc(r.name)}" oninput="updateStrain(${i},'name',this.value)" /></td>
         <td><input class="input input-sm" type="number" step="any" value="${esc(r.conc)}" placeholder="ng/µL" oninput="updateStrain(${i},'conc',this.value,true)" /></td>
         <td><input class="input input-sm" type="number" step="any" value="${esc(r.vol)}" oninput="updateStrain(${i},'vol',this.value,true)" /></td>
-        <td class="calc-val">${totalUg}</td>
-        <td><input class="input input-sm" type="number" step="any" value="${esc(r.a260_280)}" placeholder="1.8~2.0" oninput="updateStrain(${i},'a260_280',this.value,true)" /></td>
-        <td>${badge}</td>
+        <td class="calc-val" id="pl-ug-${i}">${totalUg}</td>
+        <td><input class="input input-sm" type="number" inputmode="decimal" step="any" value="${esc(r.a260_280)}" placeholder="1.8~2.0" oninput="updateStrain(${i},'a260_280',this.value,true)" /></td>
+        <td id="pl-badge-${i}">${badge}</td>
         <td><input class="input input-sm" type="number" step="any" value="${esc(r.a260_230)}" placeholder="2.0~2.2" oninput="updateStrain(${i},'a260_230',this.value)" /></td>
         <td>
           <select class="input input-sm" onchange="updateStrain(${i},'storage',this.value)">
@@ -1322,9 +1406,9 @@ function renderChromosome(nb) {
         </td>
         <td><input class="input input-sm" type="number" step="any" value="${esc(r.conc)}" placeholder="ng/µL" oninput="updateStrain(${i},'conc',this.value,true)" /></td>
         <td><input class="input input-sm" type="number" step="any" value="${esc(r.vol)}" oninput="updateStrain(${i},'vol',this.value,true)" /></td>
-        <td class="calc-val">${totalUg}</td>
-        <td><input class="input input-sm" type="number" step="any" value="${esc(r.a260_280)}" placeholder="1.8~2.0" oninput="updateStrain(${i},'a260_280',this.value,true)" /></td>
-        <td>${badge}</td>
+        <td class="calc-val" id="ch-ug-${i}">${totalUg}</td>
+        <td><input class="input input-sm" type="number" inputmode="decimal" step="any" value="${esc(r.a260_280)}" placeholder="1.8~2.0" oninput="updateStrain(${i},'a260_280',this.value,true)" /></td>
+        <td id="ch-badge-${i}">${badge}</td>
         <td><input class="input input-sm" type="number" step="any" value="${esc(r.a260_230)}" oninput="updateStrain(${i},'a260_230',this.value)" /></td>
         <td><input class="input input-sm" value="${esc(r.note)}" oninput="updateStrain(${i},'note',this.value)" /></td>
         <td class="no-print"><button class="btn btn-danger btn-xs" onclick="removeStrain(${i})">✕</button></td>
@@ -1400,12 +1484,12 @@ function renderProduction(nb) {
         <td><input class="input input-sm" value="${esc(r.name)}" oninput="updateStrain(${i},'name',this.value)" /></td>
         <td><input class="input input-sm" type="number" step="any" value="${esc(r.odCult)}" placeholder="測值" oninput="updateStrain(${i},'odCult',this.value,true)" /></td>
         <td><input class="input input-sm" type="number" step="any" style="width:65px;" value="${esc(r.dilCult)}" oninput="updateStrain(${i},'dilCult',this.value,true)" /></td>
-        <td class="calc-val">${orig1}</td>
-        <td><input class="input input-sm" type="number" step="any" value="${esc(r.odResus)}" placeholder="回溶測值" oninput="updateStrain(${i},'odResus',this.value,true)" /></td>
-        <td><input class="input input-sm" type="number" step="any" style="width:65px;" value="${esc(r.dilResus)}" oninput="updateStrain(${i},'dilResus',this.value,true)" /></td>
-        <td class="calc-val">${orig2 ? orig2.toFixed(2) : '-'}</td>
-        <td class="calc-val">${takeStr}</td>
-        <td class="calc-val">${bufStr}</td>
+        <td class="calc-val" id="pr-orig1-${i}">${orig1}</td>
+        <td><input class="input input-sm" type="number" inputmode="decimal" step="any" value="${esc(r.odResus)}" placeholder="回溶測值" oninput="updateStrain(${i},'odResus',this.value,true)" /></td>
+        <td><input class="input input-sm" type="number" inputmode="decimal" step="any" style="width:65px;" value="${esc(r.dilResus)}" oninput="updateStrain(${i},'dilResus',this.value,true)" /></td>
+        <td class="calc-val" id="pr-orig2-${i}">${orig2 ? orig2.toFixed(2) : '-'}</td>
+        <td class="calc-val" id="pr-take-${i}">${takeStr}</td>
+        <td class="calc-val" id="pr-buf-${i}">${bufStr}</td>
         <td><input class="input input-sm" value="${esc(r.note)}" oninput="updateStrain(${i},'note',this.value)" /></td>
         <td class="no-print"><button class="btn btn-danger btn-xs" onclick="removeStrain(${i})">✕</button></td>
       </tr>`;
@@ -1419,10 +1503,10 @@ function renderProduction(nb) {
         <td><input class="input input-sm" value="${esc(row.name)}" oninput="updateBioRow(${i},'name',this.value)" /></td>
         <td><input class="input input-sm" type="number" step="any" value="${esc(row.od595)}" oninput="updateBioRow(${i},'od595',this.value,true)" /></td>
         <td><input class="input input-sm" type="number" step="any" style="width:65px;" value="${esc(row.dil)}" oninput="updateBioRow(${i},'dil',this.value,true)" /></td>
-        <td class="calc-val">${c.dilConcStr}</td>
-        <td class="calc-val">${c.origConcStr}</td>
-        <td class="calc-val">${c.loadUlStr} µL</td>
-        <td>${c.statusTag}</td>
+        <td class="calc-val" id="bio-dilc-${i}">${c.dilConcStr}</td>
+        <td class="calc-val" id="bio-origc-${i}">${c.origConcStr}</td>
+        <td class="calc-val" id="bio-load-${i}">${c.loadUlStr} µL</td>
+        <td id="bio-status-${i}">${c.statusTag}</td>
         <td><input class="input input-sm" value="${esc(row.note || '')}" oninput="updateBioRow(${i},'note',this.value)" /></td>
         <td class="no-print"><button class="btn btn-danger btn-xs" onclick="removeBioRow(${i})">✕</button></td>
       </tr>`;
@@ -1513,11 +1597,69 @@ function renderProduction(nb) {
 // ============================================================================
 // 🔧 表格增刪與更新函式
 // ============================================================================
-function updateStrain(idx, field, val, rerender = false) {
+function updateStrain(idx, field, val, recalc = false) {
   const nb = getActiveNb();
   nb.strains[idx][field] = val;
   persistLocal(true);
-  if (rerender) renderAll();
+  if (recalc) refreshStrainRowCalc(idx);
+}
+function refreshStrainRowCalc(i) {
+  const nb = getActiveNb();
+  const r = nb.strains[i];
+  if (!r) return;
+  if (nb.type === 'transformation') {
+    const d10 = parseFloat(r.od10x);
+    const orig = (!isNaN(d10) && d10 > 0) ? (d10 * 10) : null;
+    const volMl = orig ? (0.5 / orig) : null;
+    const volUl = volMl ? (volMl * 1000) : null;
+    const post = parseFloat(r.odPost);
+    let badge = '<span class="tag">-</span>';
+    if (!isNaN(post)) {
+      if (post >= 0.3 && post <= 0.5) badge = '<span class="tag tag-ok">✓ 達標</span>';
+      else if (post < 0.3) badge = '<span class="tag tag-warn">偏低</span>';
+      else badge = '<span class="tag tag-danger">偏高</span>';
+    }
+    const elOrig = document.getElementById(`tr-orig-${i}`);
+    const elVol = document.getElementById(`tr-vol-${i}`);
+    const elBadge = document.getElementById(`tr-badge-${i}`);
+    if (elOrig) elOrig.textContent = orig ? orig.toFixed(2) : '-';
+    if (elVol) elVol.textContent = volUl ? `${volUl.toFixed(1)} µL (${volMl.toFixed(3)} mL)` : '-';
+    if (elBadge) elBadge.innerHTML = badge;
+  } else if (nb.type === 'plasmid' || nb.type === 'chromosome') {
+    const pfx = nb.type === 'plasmid' ? 'pl' : 'ch';
+    const c = parseFloat(r.conc), v = parseFloat(r.vol);
+    const totalUg = (!isNaN(c) && !isNaN(v)) ? ((c * v) / 1000).toFixed(2) : '-';
+    const ratio = parseFloat(r.a260_280);
+    let badge = '<span class="tag">-</span>';
+    if (!isNaN(ratio)) {
+      if (ratio >= 1.8 && ratio <= 2.0) badge = '<span class="tag tag-ok">純度佳</span>';
+      else if (nb.type === 'plasmid') badge = ratio < 1.8 ? '<span class="tag tag-warn">蛋白?</span>' : '<span class="tag tag-warn">RNA?</span>';
+      else badge = '<span class="tag tag-warn">留意純度</span>';
+    }
+    const elUg = document.getElementById(`${pfx}-ug-${i}`);
+    const elBadge = document.getElementById(`${pfx}-badge-${i}`);
+    if (elUg) elUg.textContent = totalUg;
+    if (elBadge) elBadge.innerHTML = badge;
+  } else if (nb.type === 'production') {
+    const c1 = parseFloat(r.odCult), d1 = parseFloat(r.dilCult) || 1;
+    const orig1 = !isNaN(c1) ? (c1 * d1).toFixed(2) : '-';
+    const c2 = parseFloat(r.odResus), d2 = parseFloat(r.dilResus) || 1;
+    const orig2 = !isNaN(c2) ? (c2 * d2) : null;
+    let takeStr = '-', bufStr = '-';
+    if (orig2 && orig2 > 0) {
+      const t = (20 / orig2) * 1000;
+      takeStr = t > 1000 ? `<span class="tag tag-warn">OD<20 不足</span>` : `${t.toFixed(1)} µL`;
+      bufStr = t > 1000 ? '-' : `${(1000 - t).toFixed(1)} µL`;
+    }
+    const el1 = document.getElementById(`pr-orig1-${i}`);
+    const el2 = document.getElementById(`pr-orig2-${i}`);
+    const elT = document.getElementById(`pr-take-${i}`);
+    const elB = document.getElementById(`pr-buf-${i}`);
+    if (el1) el1.textContent = orig1;
+    if (el2) el2.textContent = orig2 ? orig2.toFixed(2) : '-';
+    if (elT) elT.innerHTML = takeStr;
+    if (elB) elB.textContent = bufStr;
+  }
 }
 function addStrain(type) {
   const nb = getActiveNb();
@@ -1537,9 +1679,10 @@ function removeStrain(idx) {
 }
 
 function updateBioParam(key, val) {
-  getActiveNb().biorad[key] = parseFloat(val);
+  const num = parseFloat(val);
+  getActiveNb().biorad[key] = isNaN(num) ? '' : num;
   persistLocal(true);
-  renderAll();
+  refreshBioRadTableCalcs();
 }
 function resetBioRadCurve() {
   const br = getActiveNb().biorad;
@@ -1548,10 +1691,29 @@ function resetBioRadCurve() {
   renderAll();
   showToast('已重設為 y = 0.8808x + 0.0601');
 }
-function updateBioRow(idx, key, val, rerender = false) {
+function updateBioRow(idx, key, val, recalc = false) {
   getActiveNb().biorad.rows[idx][key] = val;
   persistLocal(true);
-  if (rerender) renderAll();
+  if (recalc) refreshBioRadRowCalc(idx);
+}
+function refreshBioRadRowCalc(i) {
+  const nb = getActiveNb();
+  const br = nb.biorad || { slope: 0.8808, intercept: 0.0601, targetUg: 20, sbFactor: 0.8, rows: [] };
+  const row = br.rows[i];
+  if (!row) return;
+  const c = calcBioRadRow(row, br);
+  const elDil = document.getElementById(`bio-dilc-${i}`);
+  const elOrig = document.getElementById(`bio-origc-${i}`);
+  const elLoad = document.getElementById(`bio-load-${i}`);
+  const elSt = document.getElementById(`bio-status-${i}`);
+  if (elDil) elDil.textContent = c.dilConcStr;
+  if (elOrig) elOrig.textContent = c.origConcStr;
+  if (elLoad) elLoad.textContent = `${c.loadUlStr} µL`;
+  if (elSt) elSt.innerHTML = c.statusTag;
+}
+function refreshBioRadTableCalcs() {
+  const rows = (getActiveNb().biorad && getActiveNb().biorad.rows) || [];
+  for (let i = 0; i < rows.length; i++) refreshBioRadRowCalc(i);
 }
 function addBioRow() {
   const rows = getActiveNb().biorad.rows;
@@ -1981,6 +2143,7 @@ function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 loadState();
 updateCloudUI();
 renderAll();
+restoreGoogleSessionOnLoad();
 </script>
 </body>
 </html>
