@@ -132,7 +132,26 @@
       margin-bottom: 12px; padding-bottom: 10px;
       border-bottom: 1px solid var(--border);
     }
-    .card-title { font-size: 16px; font-weight: 800; color: var(--primary); display: flex; align-items: center; gap: 6px; }
+    .card-header.collapsible-header {
+      cursor: pointer; user-select: none;
+    }
+    .card-header.collapsible-header.collapsed {
+      margin-bottom: 0; padding-bottom: 0; border-bottom: none;
+    }
+    .card-title {
+      font-size: 15.5px; font-weight: 800; color: var(--primary);
+      display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+      line-height: 1.35;
+    }
+    .card-title-text { display: inline; }
+    .card-title-text sub { font-size: 0.72em; vertical-align: sub; }
+    .card-chevron {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 24px; height: 24px; border-radius: 7px; flex-shrink: 0;
+      background: #f1f5f9; color: var(--primary); font-size: 11px; font-weight: 800;
+      transition: background 0.15s;
+    }
+    .card-header.collapsible-header:hover .card-chevron { background: #e0f2fe; }
 
     /* Inputs */
     .input, select.input, textarea.input {
@@ -490,6 +509,106 @@
       .well-time { font-size: 11px; }
     }
 
+
+    /* Home Dashboard View */
+    .home-hero {
+      position: relative; overflow: hidden;
+      background: linear-gradient(135deg, #0f4c81 0%, #0d6e8a 52%, #0d9488 100%);
+      color: #fff; border-radius: 18px;
+      padding: 24px 24px 20px; margin-bottom: 14px;
+      box-shadow: 0 10px 26px rgba(15, 76, 129, 0.18);
+    }
+    .home-hero-top {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap;
+    }
+    .home-hero h1 { font-size: 22px; font-weight: 900; letter-spacing: 0.3px; margin-bottom: 4px; }
+    .home-hero p { font-size: 13px; color: rgba(255,255,255,0.88); max-width: 560px; }
+    .home-hero-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .btn-hero-primary {
+      background: #ffffff; color: var(--primary);
+      padding: 10px 16px; font-size: 13.5px; font-weight: 800;
+      border-radius: 11px; box-shadow: 0 4px 12px rgba(15,23,42,0.16);
+    }
+    .btn-hero-primary:hover { background: #f0fdfa; transform: translateY(-1px); }
+    .btn-hero-glass {
+      background: rgba(255,255,255,0.16); color: #fff;
+      border: 1px solid rgba(255,255,255,0.34);
+      padding: 9px 14px; font-size: 13px; font-weight: 700; border-radius: 11px;
+    }
+    .btn-hero-glass:hover { background: rgba(255,255,255,0.25); }
+    .home-stats-row {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+      margin-top: 16px;
+    }
+    .home-stat-pill {
+      background: rgba(255,255,255,0.14);
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 12px; padding: 9px 12px;
+      backdrop-filter: blur(4px);
+    }
+    .home-stat-pill .hs-lbl { font-size: 11px; color: rgba(255,255,255,0.82); font-weight: 700; }
+    .home-stat-pill .hs-val { font-size: 18px; font-weight: 900; color: #fff; margin-top: 1px; }
+
+    .home-filter-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
+    }
+    .home-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .home-chip {
+      border: 1px solid var(--border); background: #fff; color: var(--muted);
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .home-chip:hover { border-color: var(--primary); color: var(--primary); }
+    .home-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .home-nb-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 12px;
+    }
+    .home-nb-card {
+      background: #fff; border: 1.5px solid var(--border); border-radius: 14px;
+      padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+      transition: all 0.16s ease;
+    }
+    .home-nb-card:hover {
+      border-color: #93c5fd; box-shadow: 0 6px 18px rgba(15, 76, 129, 0.08);
+      transform: translateY(-1px);
+    }
+    .home-nb-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .home-nb-title {
+      font-size: 15px; font-weight: 800; color: var(--text);
+      line-height: 1.35; word-break: break-word; margin-top: 6px;
+    }
+    .home-nb-meta {
+      font-size: 11.5px; color: var(--muted);
+      display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 6px;
+    }
+    .home-nb-summary {
+      font-size: 12px; color: #475569; background: #f8fafc;
+      border: 1px solid #f1f5f9; border-radius: 8px; padding: 6px 9px;
+      display: flex; flex-wrap: wrap; gap: 8px;
+    }
+    .home-nb-actions {
+      display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+      padding-top: 8px; border-top: 1px dashed var(--border);
+    }
+    .home-empty-state {
+      text-align: center; padding: 36px 16px;
+      border: 1.5px dashed #cbd5e1; border-radius: 14px;
+      background: #f8fafc; color: var(--muted);
+    }
+
+    @media (max-width: 640px) {
+      .home-hero { padding: 18px 16px 16px; }
+      .home-hero h1 { font-size: 19px; }
+      .home-stats-row { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .home-stat-pill { padding: 7px 8px; }
+      .home-stat-pill .hs-val { font-size: 15px; }
+      .home-nb-grid { grid-template-columns: 1fr; }
+    }
+
     /* Meeting Report Overlay */
     .report-overlay {
       position: fixed; inset: 0; z-index: 200;
@@ -588,24 +707,25 @@
   <header class="navbar">
     <div class="nav-left">
       <button id="btn-back-main" class="btn btn-outline btn-sm hidden" onclick="goBackToMainApp()">← 回助手</button>
-      <div class="brand">
+      <button id="btn-back-home" class="btn btn-primary btn-sm hidden" onclick="goHome()">🏠 紀錄本首頁</button>
+      <div class="brand" style="cursor:pointer;" onclick="goHome()" title="回到紀錄本首頁">
         <div class="brand-icon">📓</div>
         <span>PTC 個人實驗紀錄本</span>
       </div>
-      <button class="btn btn-outline btn-sm" onclick="openNotebookModal()">📂 開啟紀錄本</button>
-      <button class="btn btn-primary btn-sm" onclick="openNewModal()">＋ 新增紀錄本</button>
+      <button class="btn btn-outline btn-sm editor-only hidden" onclick="openNotebookModal()">📂 切換紀錄本</button>
+      <button class="btn btn-primary btn-sm editor-only hidden" onclick="openNewModal()">＋ 新增</button>
     </div>
     <div class="nav-right">
-      <span id="sync-status" class="sync-pill">🟢 本機已即時同步</span>
-      <button class="btn btn-outline btn-sm" onclick="openContinueModal()" title="將目前菌株清單一鍵帶入下一個實驗紀錄本">➡️ 帶入菌株接續</button>
-      <button class="btn btn-teal btn-sm" onclick="exportCurrentXlsxLocal()" title="下載成 Excel 檔到電腦/手機">⬇️ 下載 .xlsx</button>
-      <button class="btn btn-primary btn-sm" onclick="openMeetingReport()" title="隱藏 SOP 與輸入框，產生乾淨 Meeting A4 報告 / PDF">📊 Meeting 報告</button>
+      <span id="sync-status" class="sync-pill">🟢 本機已就緒</span>
+      <button class="btn btn-outline btn-sm editor-only hidden" onclick="openContinueModal()" title="將目前菌株清單一鍵帶入下一個實驗紀錄本">➡️ 帶入菌株接續</button>
+      <button class="btn btn-teal btn-sm editor-only hidden" onclick="exportCurrentXlsxLocal()" title="下載成 Excel 檔到電腦/手機">⬇️ 下載 .xlsx</button>
+      <button class="btn btn-primary btn-sm editor-only hidden" onclick="openMeetingReport()" title="隱藏 SOP 與輸入框，產生乾淨 Meeting A4 報告 / PDF">📊 Meeting 報告</button>
       <button class="btn btn-outline btn-sm" onclick="openSettingsModal()" title="設定 Google Client ID 與返回網址">⚙️</button>
     </div>
   </header>
 
   <main class="container">
-    <!-- Google Drive Cloud Bar -->
+    <!-- Google Drive Cloud Bar (Shared across Home & Editor) -->
     <section class="cloud-bar">
       <div class="cloud-info" id="cloud-status-text">
         <strong>☁️ Google 雲端 Excel 同步（未登入）</strong><br>
@@ -618,11 +738,11 @@
         <button id="btn-google-switch" class="btn btn-outline btn-sm hidden" onclick="handleGoogleSignIn(true)">
           🔄 切換帳號
         </button>
-        <button id="btn-drive-save" class="btn btn-primary hidden" onclick="saveCurrentToDrive(true)">
+        <button id="btn-drive-save" class="btn btn-primary hidden editor-only" onclick="saveCurrentToDrive(true)">
           ☁️ 存成 Excel 至雲端
         </button>
         <button id="btn-drive-load" class="btn btn-outline hidden" onclick="openNotebookModal(true)">
-          📥 讀取雲端 Excel
+          📥 雲端清單
         </button>
         <button id="btn-google-logout" class="btn btn-outline btn-sm hidden" onclick="handleGoogleSignOut()">
           登出
@@ -630,55 +750,123 @@
       </div>
     </section>
 
-    <!-- Active Notebook Meta Card -->
-    <section class="card">
-      <div class="card-header">
-        <div class="card-title">
-          <span id="nb-tpl-icon">🏭</span>
-          <span id="nb-tpl-label">生產測試紀錄本</span>
-          <span id="nb-drive-badge" class="tag tag-info hidden">☁️ 已連結雲端 .xlsx</span>
+    <!-- ==================== VIEW 1: HOME DASHBOARD ==================== -->
+    <div id="view-home">
+      <!-- Hero Banner -->
+      <section class="home-hero">
+        <div class="home-hero-top">
+          <div>
+            <h1>📓 實驗紀錄簿首頁</h1>
+            <p>集中管理你的個人實驗紀錄本：選擇今天要做的實驗範本開始記錄，或隨時開啟、查看報告、編輯與同步雲端 Excel。</p>
+          </div>
+          <div class="home-hero-actions">
+            <button class="btn btn-hero-primary" onclick="openNewModal()">＋ 新增紀錄本</button>
+            <button class="btn btn-hero-glass" onclick="document.getElementById('import-xlsx-input').click()">📤 匯入 .xlsx</button>
+          </div>
         </div>
-        <div style="font-size:12px;color:var(--muted);" id="nb-filename-preview">檔名：未命名.xlsx</div>
-      </div>
-      <div class="grid-4">
-        <div class="field">
-          <label>實驗紀錄本標題（亦為雲端 Excel 檔名）*</label>
-          <input id="meta-title" class="input" placeholder="例如：20261204_BL21酵素表現測試" oninput="updateMeta('title', this.value)" />
+        <div class="home-stats-row">
+          <div class="home-stat-pill">
+            <div class="hs-lbl">💾 本機紀錄本</div>
+            <div class="hs-val" id="home-stat-local">0 本</div>
+          </div>
+          <div class="home-stat-pill">
+            <div class="hs-lbl">☁️ 雲端 Excel</div>
+            <div class="hs-val" id="home-stat-cloud">未連線</div>
+          </div>
+          <div class="home-stat-pill">
+            <div class="hs-lbl">📅 今日日期</div>
+            <div class="hs-val" id="home-stat-today">-</div>
+          </div>
         </div>
-        <div class="field">
-          <label>實驗日期</label>
-          <input id="meta-date" type="date" class="input" oninput="updateMeta('date', this.value)" />
-        </div>
-        <div class="field">
-          <label>實驗者</label>
-          <input id="meta-operator" class="input" placeholder="姓名" oninput="updateMeta('operator', this.value)" />
-        </div>
-        <div class="field">
-          <label>專案 / 標籤</label>
-          <input id="meta-project" class="input" placeholder="例如：表現純化 / Clone" oninput="updateMeta('project', this.value)" />
-        </div>
-      </div>
-      <div class="field" style="margin-top:10px;">
-        <label>實驗目的與總備註</label>
-        <textarea id="meta-notes" rows="2" class="input" placeholder="記錄本次實驗目的、培養條件或異常觀察..." oninput="updateMeta('notes', this.value)"></textarea>
-      </div>
-    </section>
+      </section>
 
-    <!-- Dynamic Template Body -->
-    <div id="template-container"></div>
-
-    <!-- Photos Section -->
-    <section class="card">
-      <div class="card-header">
-        <div class="card-title">📷 實驗照片附件（菌落盤 / 電泳膠圖）</div>
-        <div class="no-print">
-          <input id="photo-input" type="file" accept="image/*" multiple class="hidden" onchange="handlePhotoUpload(event)" />
-          <button class="btn btn-outline btn-sm" onclick="document.getElementById('photo-input').click()">＋ 上傳 / 拍照</button>
+      <!-- Local Notebooks Library -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">💾 我的紀錄本（開啟 · 查看報告 · 編輯）</div>
+          <button class="btn btn-primary btn-xs" onclick="openNewModal()">＋ 新增今天實驗</button>
         </div>
-      </div>
-      <div style="font-size:12px;color:var(--muted);">照片會自動壓縮並隨紀錄本封裝儲存於 Excel 的系統資料頁中，從雲端重新讀取時會完整還原。</div>
-      <div id="photo-grid" class="photo-grid"></div>
-    </section>
+        <div class="home-filter-bar">
+          <input id="home-search" class="input" style="flex:1;min-width:200px;max-width:340px;" placeholder="🔍 搜尋標題、實驗者、專案或菌株..." oninput="renderHomeDashboard()" />
+          <div class="home-chips" id="home-type-chips">
+            <button class="home-chip active" onclick="setHomeTypeFilter('all', this)">全部</button>
+            <button class="home-chip" onclick="setHomeTypeFilter('transformation', this)">🧬 轉型</button>
+            <button class="home-chip" onclick="setHomeTypeFilter('plasmid', this)">💍 抽質體</button>
+            <button class="home-chip" onclick="setHomeTypeFilter('chromosome', this)">🧵 抽染色體</button>
+            <button class="home-chip" onclick="setHomeTypeFilter('production', this)">🏭 生產測試</button>
+          </div>
+        </div>
+        <div id="home-local-grid"></div>
+      </section>
+
+      <!-- Google Drive Cloud Notebooks -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">☁️ Google 雲端硬碟紀錄本（PTC_個人實驗紀錄本/*.xlsx）</div>
+          <button id="home-btn-refresh-drive" class="btn btn-outline btn-xs hidden" onclick="refreshDriveFileList()">🔄 重新整理雲端</button>
+        </div>
+        <div id="home-drive-list"></div>
+      </section>
+    </div>
+
+    <!-- ==================== VIEW 2: NOTEBOOK EDITOR ==================== -->
+    <div id="view-editor" class="hidden">
+      <!-- Active Notebook Meta Card -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span id="nb-tpl-icon">🏭</span>
+            <span id="nb-tpl-label">生產測試紀錄本</span>
+            <span id="nb-drive-badge" class="tag tag-info hidden">☁️ 已連結雲端 .xlsx</span>
+          </div>
+          <div style="font-size:12px;color:var(--muted);" id="nb-filename-preview">檔名：未命名.xlsx</div>
+        </div>
+        <div class="grid-4">
+          <div class="field">
+            <label>實驗紀錄本標題（亦為雲端 Excel 檔名）*</label>
+            <input id="meta-title" class="input" placeholder="例如：20261204_BL21酵素表現測試" oninput="updateMeta('title', this.value)" />
+          </div>
+          <div class="field">
+            <label>實驗日期</label>
+            <input id="meta-date" type="date" class="input" oninput="updateMeta('date', this.value)" />
+          </div>
+          <div class="field">
+            <label>實驗者</label>
+            <input id="meta-operator" class="input" placeholder="姓名" oninput="updateMeta('operator', this.value)" />
+          </div>
+          <div class="field">
+            <label>專案 / 標籤</label>
+            <input id="meta-project" class="input" placeholder="例如：表現純化 / Clone" oninput="updateMeta('project', this.value)" />
+          </div>
+        </div>
+        <div class="field" style="margin-top:10px;">
+          <label>實驗目的與總備註</label>
+          <textarea id="meta-notes" rows="2" class="input" placeholder="記錄本次實驗目的、培養條件或異常觀察..." oninput="updateMeta('notes', this.value)"></textarea>
+        </div>
+      </section>
+
+      <!-- Dynamic Template Body -->
+      <div id="template-container"></div>
+
+      <!-- Photos Section -->
+      <section class="card">
+        <div id="photos-card-header" class="card-header collapsible-header" onclick="toggleCardSection('photos')">
+          <div class="card-title">
+            <span id="photos-card-chevron" class="card-chevron">▼</span>
+            <span class="card-title-text">📷 實驗照片附件（菌落盤 / 電泳膠圖）</span>
+            <span id="photos-count-badge" class="tag tag-info">0 張</span>
+          </div>
+          <div class="no-print" onclick="event.stopPropagation()">
+            <input id="photo-input" type="file" accept="image/*" multiple class="hidden" onchange="handlePhotoUpload(event)" />
+            <button class="btn btn-outline btn-sm" onclick="document.getElementById('photo-input').click()">＋ 上傳 / 拍照</button>
+          </div>
+        </div>
+        <div id="photos-card-body">
+          <div style="font-size:12px;color:var(--muted);">照片會自動壓縮並隨紀錄本封裝儲存於 Excel 的系統資料頁中，從雲端重新讀取時會完整還原。</div>
+          <div id="photo-grid" class="photo-grid"></div>
+        </div>
+      </section>
+    </div>
   </main>
 
   <!-- Floating Timer -->
@@ -1058,15 +1246,9 @@ function loadState() {
     STATE.activeId = localStorage.getItem(STORAGE_KEY_ACTIVE);
   } catch (e) { console.error(e); }
 
-  if (!STATE.activeId || !STATE.notebooks[STATE.activeId]) {
+  if (STATE.activeId && !STATE.notebooks[STATE.activeId]) {
     const keys = Object.keys(STATE.notebooks);
-    if (keys.length) {
-      STATE.activeId = keys[0];
-    } else {
-      const first = makeDefaultNotebook('production');
-      STATE.notebooks[first.id] = first;
-      STATE.activeId = first.id;
-    }
+    STATE.activeId = keys.length ? keys[0] : null;
   }
   updateMainAppBackBtn();
 }
@@ -1262,7 +1444,7 @@ function handleLocalXlsxImport(ev) {
       STATE.notebooks[nb.id] = nb;
       STATE.activeId = nb.id;
       persistLocal(false);
-      renderAll();
+      openEditor(nb.id);
       closeModal('modal-open');
       showToast(`已匯入紀錄本：${nb.title}`);
     } catch (err) {
@@ -1438,6 +1620,8 @@ function updateCloudUI() {
   } else {
     infoEl.innerHTML = `<strong>☁️ Google 雲端 Excel 同步（未登入）</strong><br>登入你的 Google 帳號後，紀錄本將自動存成 <code>.xlsx</code> Excel 檔至你個人雲端的 <strong>${esc(STATE.config.folderName)}</strong> 資料夾，並可隨時讀取雲端檔案繼續編輯。`;
   }
+  if (typeof updateAppViewChrome === 'function') updateAppViewChrome();
+  if (typeof renderHomeDashboard === 'function') renderHomeDashboard();
 }
 
 async function ensureDriveFolder(folderName) {
@@ -1548,6 +1732,7 @@ function renderDriveFileList() {
   const list = GOOGLE_AUTH.driveFiles.filter(f => !kw || f.name.toLowerCase().includes(kw));
   if (!list.length) {
     container.innerHTML = '<div style="padding:8px;background:#f8fafc;border-radius:8px;">雲端資料夾內尚無 .xlsx 實驗紀錄本。</div>';
+    if (typeof renderHomeDriveList === 'function') renderHomeDriveList();
     return;
   }
   container.innerHTML = list.map(f => {
@@ -1564,6 +1749,7 @@ function renderDriveFileList() {
         </div>
       </div>`;
   }).join('');
+  if (typeof renderHomeDriveList === 'function') renderHomeDriveList();
 }
 
 async function loadNotebookFromDrive(fileId, fileName) {
@@ -1578,7 +1764,7 @@ async function loadNotebookFromDrive(fileId, fileName) {
     STATE.notebooks[nb.id] = nb;
     STATE.activeId = nb.id;
     persistLocal(false);
-    renderAll();
+    openEditor(nb.id);
     closeModal('modal-open');
     setSyncBadge('ok', `☁️ 已從雲端載入 (${timeHM()})`);
     showToast(`已讀取雲端 Excel：${fileName}`);
@@ -1730,12 +1916,48 @@ function getProductionSopSteps(nb) {
   ];
 }
 
-function toggleSopCollapse() {
+function isCardOpen(nb, key, defaultOpen = true) {
+  if (!nb) return defaultOpen;
+  if (key === 'sop' && nb.type === 'production') {
+    return !!nb.sopOpen;
+  }
+  const map = nb.cardStates || {};
+  if (Object.prototype.hasOwnProperty.call(map, key)) return !!map[key];
+  return defaultOpen;
+}
+
+function toggleCardSection(key, defaultOpen = true) {
   const nb = getActiveNb();
   if (!nb) return;
-  nb.sopOpen = !nb.sopOpen;
+  if (key === 'sop' && nb.type === 'production') {
+    nb.sopOpen = !nb.sopOpen;
+  } else {
+    nb.cardStates = nb.cardStates || {};
+    const cur = Object.prototype.hasOwnProperty.call(nb.cardStates, key) ? !!nb.cardStates[key] : defaultOpen;
+    nb.cardStates[key] = !cur;
+  }
   persistLocal(false);
-  renderAll();
+  if (key === 'photos') {
+    syncPhotosCollapseUI(nb);
+  } else {
+    renderAll();
+  }
+}
+
+function syncPhotosCollapseUI(nb) {
+  const open = isCardOpen(nb, 'photos', true);
+  const hdr = document.getElementById('photos-card-header');
+  const chev = document.getElementById('photos-card-chevron');
+  const body = document.getElementById('photos-card-body');
+  const badge = document.getElementById('photos-count-badge');
+  if (hdr) hdr.classList.toggle('collapsed', !open);
+  if (chev) chev.textContent = open ? '▼' : '▶';
+  if (body) body.classList.toggle('hidden', !open);
+  if (badge) badge.textContent = `${(nb && nb.photos ? nb.photos.length : 0)} 張`;
+}
+
+function toggleSopCollapse() {
+  toggleCardSection('sop', false);
 }
 
 function renderSopListInnerHtml(steps, checks) {
@@ -1768,21 +1990,27 @@ function renderSopListInnerHtml(steps, checks) {
 }
 
 function renderSopSection(title, steps, checks, opts = {}) {
-  const collapsible = !!opts.collapsible;
-  const isOpen = collapsible ? !!opts.isOpen : true;
+  const nb = getActiveNb();
+  const cardKey = opts.cardKey || 'sop';
+  const defaultOpen = opts.defaultOpen !== undefined ? opts.defaultOpen : true;
+  const collapsible = opts.collapsible !== undefined ? !!opts.collapsible : true;
+  const isOpen = collapsible ? (opts.isOpen !== undefined ? !!opts.isOpen : isCardOpen(nb, cardKey, defaultOpen)) : true;
   const doneCount = steps.filter(s => checks && checks[s.id]).length;
   const headerBadgeHtml = opts.headerExtraHtml || '';
+  const openBtnLabel = opts.openBtnLabel || '展開流程 ▼';
+  const closeBtnLabel = opts.closeBtnLabel || '收合 ▲';
+  const toggleCall = `toggleCardSection('${cardKey}', ${defaultOpen})`;
 
   return `
     <section class="card" id="sop-section-card">
-      <div class="card-header ${collapsible ? 'sop-header-toggle' : ''} ${collapsible && !isOpen ? 'collapsed' : ''}" ${collapsible ? 'onclick="toggleSopCollapse()"' : ''}>
+      <div class="card-header ${collapsible ? 'collapsible-header' : ''} ${collapsible && !isOpen ? 'collapsed' : ''}" ${collapsible ? `onclick="${toggleCall}"` : ''}>
         <div class="card-title">
-          ${collapsible ? `<span class="sop-chevron">${isOpen ? '▼' : '▶'}</span>` : ''}
-          <span>${title}</span>
+          ${collapsible ? `<span class="card-chevron">${isOpen ? '▼' : '▶'}</span>` : ''}
+          <span class="card-title-text">${title}</span>
           <span class="tag tag-info">${doneCount}/${steps.length}</span>
           ${headerBadgeHtml}
         </div>
-        ${collapsible ? `<button type="button" class="btn btn-outline btn-xs no-print" onclick="event.stopPropagation(); toggleSopCollapse();">${isOpen ? '收合流程 ▲' : '點我展開流程與乾浴機 ▼'}</button>` : ''}
+        ${collapsible ? `<button type="button" class="btn btn-outline btn-xs no-print" onclick="event.stopPropagation(); ${toggleCall};">${isOpen ? closeBtnLabel : openBtnLabel}</button>` : ''}
       </div>
       <div class="${isOpen ? '' : 'hidden'}">
         ${opts.topExtraHtml || ''}
@@ -1851,11 +2079,16 @@ function renderTransformation(nb) {
       </tr>`;
   }).join('');
 
+  const trOpen = isCardOpen(nb, 'tr_table', true);
   const tableCard = `
     <section class="card">
-      <div class="card-header">
-        <div class="card-title">🧬 多菌株轉型與 OD<sub id="tr-title-wave">${esc(odWave)}</sub> 轉養計算表</div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" class="no-print">
+      <div class="card-header collapsible-header ${trOpen ? '' : 'collapsed'}" onclick="toggleCardSection('tr_table', true)">
+        <div class="card-title">
+          <span class="card-chevron">${trOpen ? '▼' : '▶'}</span>
+          <span class="card-title-text">🧬 多菌株轉型與 OD<sub id="tr-title-wave">${esc(odWave)}</sub> 轉養計算表</span>
+          <span class="tag tag-info">${(nb.strains || []).length} 株</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" class="no-print" onclick="event.stopPropagation()">
           ${trWaveHtml}
           <div class="mode-pills">
             <button class="mode-pill ${!isCom?'active':''}" onclick="setTransMode('self')">🧪 自製 Competent Cell</button>
@@ -1864,18 +2097,20 @@ function renderTransformation(nb) {
           <button class="btn btn-primary btn-xs" onclick="addStrain('transformation')">＋ 新增菌株</button>
         </div>
       </div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
-        轉養公式：起始 OD = 0.1 → <code>0.1 × 5 mL = 轉養前原始 OD<sub id="tr-note-wave">${esc(odWave)}</sub> × 應加原液量 (mL)</code>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>菌株/樣品</th><th>宿主菌</th><th>轉型 DNA</th><th>稀釋10x OD<sub id="tr-th-d10-wave">${esc(odWave)}</sub></th><th>原始 OD</th><th>轉養應加原液</th><th>轉養後 OD<sub id="tr-th-post-wave">${esc(odWave)}</sub></th><th>判定</th><th>備註</th><th class="no-print"></th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml || `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:16px;">尚未新增菌株，請點擊右上角「＋ 新增」</td></tr>`}</tbody>
-        </table>
+      <div class="${trOpen ? '' : 'hidden'}">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+          轉養公式：起始 OD = 0.1 → <code>0.1 × 5 mL = 轉養前原始 OD<sub id="tr-note-wave">${esc(odWave)}</sub> × 應加原液量 (mL)</code>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>菌株/樣品</th><th>宿主菌</th><th>轉型 DNA</th><th>稀釋10x OD<sub id="tr-th-d10-wave">${esc(odWave)}</sub></th><th>原始 OD</th><th>轉養應加原液</th><th>轉養後 OD<sub id="tr-th-post-wave">${esc(odWave)}</sub></th><th>判定</th><th>備註</th><th class="no-print"></th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml || `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:16px;">尚未新增菌株，請點擊右上角「＋ 新增」</td></tr>`}</tbody>
+          </table>
+        </div>
       </div>
     </section>`;
 
@@ -1921,21 +2156,28 @@ function renderPlasmid(nb) {
       </tr>`;
   }).join('');
 
+  const plOpen = isCardOpen(nb, 'pl_table', true);
   const tableCard = `
     <section class="card">
-      <div class="card-header">
-        <div class="card-title">💍 多菌株質體 NanoDrop 定量紀錄表</div>
-        <button class="btn btn-primary btn-xs no-print" onclick="addStrain('plasmid')">＋ 新增質體樣品</button>
+      <div class="card-header collapsible-header ${plOpen ? '' : 'collapsed'}" onclick="toggleCardSection('pl_table', true)">
+        <div class="card-title">
+          <span class="card-chevron">${plOpen ? '▼' : '▶'}</span>
+          <span class="card-title-text">💍 多菌株質體 NanoDrop 定量紀錄表</span>
+          <span class="tag tag-info">${(nb.strains || []).length} 樣品</span>
+        </div>
+        <button class="btn btn-primary btn-xs no-print" onclick="event.stopPropagation(); addStrain('plasmid')">＋ 新增質體樣品</button>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>菌株 / 質體名稱</th><th>濃度 (ng/µL)</th><th>洗脫體積 (µL)</th><th>總產量 (µg)</th><th>A260/280</th><th>判定</th><th>A260/230</th><th>保存</th><th>備註</th><th class="no-print"></th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml || `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:16px;">尚未新增菌株，請點擊右上角「＋ 新增」</td></tr>`}</tbody>
-        </table>
+      <div class="${plOpen ? '' : 'hidden'}">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>菌株 / 質體名稱</th><th>濃度 (ng/µL)</th><th>洗脫體積 (µL)</th><th>總產量 (µg)</th><th>A260/280</th><th>判定</th><th>A260/230</th><th>保存</th><th>備註</th><th class="no-print"></th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml || `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:16px;">尚未新增菌株，請點擊右上角「＋ 新增」</td></tr>`}</tbody>
+          </table>
+        </div>
       </div>
     </section>`;
   return tableCard + renderSopSection('📋 FavorPrep™ Plasmid Extraction Mini Kit 步驟', TEMPLATES.plasmid.steps, nb.checks);
@@ -1972,21 +2214,28 @@ function renderChromosome(nb) {
       </tr>`;
   }).join('');
 
+  const chOpen = isCardOpen(nb, 'ch_table', true);
   const tableCard = `
     <section class="card">
-      <div class="card-header">
-        <div class="card-title">🧵 多菌株染色體 NanoDrop 定量紀錄表（預設洗脫 200 µL）</div>
-        <button class="btn btn-primary btn-xs no-print" onclick="addStrain('chromosome')">＋ 新增菌株</button>
+      <div class="card-header collapsible-header ${chOpen ? '' : 'collapsed'}" onclick="toggleCardSection('ch_table', true)">
+        <div class="card-title">
+          <span class="card-chevron">${chOpen ? '▼' : '▶'}</span>
+          <span class="card-title-text">🧵 多菌株染色體 NanoDrop 定量紀錄表（預設洗脫 200 µL）</span>
+          <span class="tag tag-info">${(nb.strains || []).length} 株</span>
+        </div>
+        <button class="btn btn-primary btn-xs no-print" onclick="event.stopPropagation(); addStrain('chromosome')">＋ 新增菌株</button>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>菌株名稱</th><th>革蘭氏屬性</th><th>濃度 (ng/µL)</th><th>洗脫體積 (µL)</th><th>總產量 (µg)</th><th>A260/280</th><th>判定</th><th>A260/230</th><th>備註</th><th class="no-print"></th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml || `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:16px;">尚未新增菌株，請點擊右上角「＋ 新增」</td></tr>`}</tbody>
-        </table>
+      <div class="${chOpen ? '' : 'hidden'}">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>菌株名稱</th><th>革蘭氏屬性</th><th>濃度 (ng/µL)</th><th>洗脫體積 (µL)</th><th>總產量 (µg)</th><th>A260/280</th><th>判定</th><th>A260/230</th><th>備註</th><th class="no-print"></th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml || `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:16px;">尚未新增菌株，請點擊右上角「＋ 新增」</td></tr>`}</tbody>
+          </table>
+        </div>
       </div>
     </section>`;
   return tableCard + renderSopSection('📋 純化 Chromosome 標準步驟', TEMPLATES.chromosome.steps, nb.checks);
@@ -2124,76 +2373,104 @@ function renderProduction(nb) {
     </tr>`;
   }).join('');
 
+  const openHarvest = isCardOpen(nb, 'pr_harvest', true);
+  const openBioRad  = isCardOpen(nb, 'pr_biorad', true);
+  const openSds     = isCardOpen(nb, 'pr_sds', true);
+
   return `
+    <!-- 1. 多菌株收菌與稀釋計算表 -->
     <section class="card">
-      <div class="card-header">
-        <div class="card-title">🧫 1. 多菌株收菌與 OD<sub id="pr-title-wave">${esc(odWave)}</sub> = <span id="pr-title-target">${esc(targetOd)}</span> (1 mL) 稀釋計算表</div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" class="no-print">
+      <div class="card-header collapsible-header ${openHarvest ? '' : 'collapsed'}" onclick="toggleCardSection('pr_harvest', true)">
+        <div class="card-title">
+          <span class="card-chevron">${openHarvest ? '▼' : '▶'}</span>
+          <span class="card-title-text">🧫 1. 多菌株收菌與 OD<sub id="pr-title-wave">${esc(odWave)}</sub> = <span id="pr-title-target">${esc(targetOd)}</span> (1 mL) 稀釋計算表</span>
+          <span class="tag tag-info">${(nb.strains || []).length} 株</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" class="no-print" onclick="event.stopPropagation()">
           ${waveControlHtml}
           ${targetOdControlHtml}
           <button class="btn btn-primary btn-xs" onclick="addStrain('production')">＋ 新增菌株</button>
         </div>
       </div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
-        稀釋公式（方案 B）：取菌液 (µL) ＝ <code>(目標 OD ÷ 實測回溶 OD) × 1000</code>，補 Buffer ＝ <code>1000 − 取菌液</code>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>菌株名稱</th><th>測得 OD<sub id="pr-th-meas-wave">${esc(odWave)}</sub></th><th>倍數</th><th>原培養 OD</th><th>實測回溶 OD<sub id="pr-th-resus-wave">${esc(odWave)}</sub></th><th>取菌液 (µL)</th><th>補Buffer (µL)</th><th>備註</th><th class="no-print"></th>
-            </tr>
-          </thead>
-          <tbody>${harvestRows || `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:16px;">尚未新增菌株，請點擊右上角「＋ 新增菌株」</td></tr>`}</tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="card-header">
-        <div class="card-title">📊 2. BIO-RAD 蛋白質定量與 SDS-PAGE Loading 計算表</div>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;" class="no-print">
-          ${bioWaveControlHtml}
-          <button class="btn btn-teal btn-xs" onclick="syncHarvestToBioRad()">⬇️ 一鍵帶入上方收菌菌株</button>
-          <button class="btn btn-outline btn-xs" onclick="resetBioRadCurve()">↺ 重設預設曲線</button>
-          <button class="btn btn-primary btn-xs" onclick="addBioRow()">＋ 新增樣品</button>
+      <div class="${openHarvest ? '' : 'hidden'}">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+          稀釋公式（方案 B）：取菌液 (µL) ＝ <code>(目標 OD ÷ 實測回溶 OD) × 1000</code>，補 Buffer ＝ <code>1000 − 取菌液</code>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>菌株名稱</th><th>測得 OD<sub id="pr-th-meas-wave">${esc(odWave)}</sub></th><th>倍數</th><th>原培養 OD</th><th>實測回溶 OD<sub id="pr-th-resus-wave">${esc(odWave)}</sub></th><th>取菌液 (µL)</th><th>補Buffer (µL)</th><th>備註</th><th class="no-print"></th>
+              </tr>
+            </thead>
+            <tbody>${harvestRows || `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:16px;">尚未新增菌株，請點擊右上角「＋ 新增菌株」</td></tr>`}</tbody>
+          </table>
         </div>
       </div>
-      <div class="grid-4" style="background:#f8fafc;padding:10px;border-radius:10px;border:1px solid var(--border);margin-bottom:10px;">
-        <div class="field"><label>斜率 a (預設 0.8808)</label><input class="input input-sm" type="number" step="any" value="${br.slope}" oninput="updateBioParam('slope',this.value)" /></div>
-        <div class="field"><label>截距 b (預設 0.0601)</label><input class="input input-sm" type="number" step="any" value="${br.intercept}" oninput="updateBioParam('intercept',this.value)" /></div>
-        <div class="field"><label>目標 Loading (µg)</label><input class="input input-sm" type="number" step="any" value="${br.targetUg}" oninput="updateBioParam('targetUg',this.value)" /></div>
-        <div class="field"><label>含 5X SB 係數 (40/50=0.8)</label><input class="input input-sm" type="number" step="any" value="${br.sbFactor}" oninput="updateBioParam('sbFactor',this.value)" /></div>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>樣品名稱</th><th>實測 OD<sub id="bio-th-wave">${esc(bioWave)}</sub></th><th>稀釋倍數</th><th>稀釋後 (mg/mL)</th><th>原上清 (mg/mL)</th><th>建議 Loading</th><th>狀態</th><th>備註</th><th class="no-print"></th>
-            </tr>
-          </thead>
-          <tbody>${bioRows || `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:16px;">尚未新增定量樣品，可點擊右上角「＋ 新增樣品」或「⬇️ 一鍵帶入上方收菌菌株」</td></tr>`}</tbody>
-        </table>
-      </div>
     </section>
 
+    <!-- 2. 標準流程 ＋ BIO-RAD 試劑配製 ＋ 4×5 乾浴機（先乾浴測完再往下填 OD595） -->
     ${renderSopSection(
-      '📋 大腸桿菌收菌、破菌與定量標準流程',
+      '📋 2. 大腸桿菌收菌、破菌與定量標準流程（含 4×5 乾浴機）',
       getProductionSopSteps(nb),
       nb.checks,
       {
         collapsible: true,
+        cardKey: 'sop',
+        defaultOpen: false,
         isOpen: !!nb.sopOpen,
+        openBtnLabel: '展開流程與乾浴機 ▼',
+        closeBtnLabel: '收合流程 ▲',
         headerExtraHtml: `<span class="tag tag-ok" id="sop-buf-badge">🧪 ${esc(formatProdBufferLabel(nb))}</span><span id="sop-drybath-summary-badge"></span>`,
         topExtraHtml: renderProdBufferConfigHtml(nb),
         bottomExtraHtml: renderBioRadDryBathHtml(nb)
       }
     )}
 
+    <!-- 3. BIO-RAD 蛋白質定量與 SDS-PAGE Loading 計算表（移至乾浴機之後） -->
     <section class="card">
-      <div class="card-header">
-        <div class="card-title">🧪 3. SDS-PAGE 電泳配置與膠圖預覽</div>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;" class="no-print">
+      <div class="card-header collapsible-header ${openBioRad ? '' : 'collapsed'}" onclick="toggleCardSection('pr_biorad', true)">
+        <div class="card-title">
+          <span class="card-chevron">${openBioRad ? '▼' : '▶'}</span>
+          <span class="card-title-text">📊 3. BIO-RAD 蛋白質定量與 SDS-PAGE Loading 計算表</span>
+          <span class="tag tag-info">${(br.rows || []).length} 樣品</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;" class="no-print" onclick="event.stopPropagation()">
+          ${bioWaveControlHtml}
+          <button class="btn btn-teal btn-xs" onclick="syncHarvestToBioRad()">⬇️ 一鍵帶入上方收菌菌株</button>
+          <button class="btn btn-outline btn-xs" onclick="resetBioRadCurve()">↺ 重設預設曲線</button>
+          <button class="btn btn-primary btn-xs" onclick="addBioRow()">＋ 新增樣品</button>
+        </div>
+      </div>
+      <div class="${openBioRad ? '' : 'hidden'}">
+        <div class="grid-4" style="background:#f8fafc;padding:10px;border-radius:10px;border:1px solid var(--border);margin-bottom:10px;">
+          <div class="field"><label>斜率 a (預設 0.8808)</label><input class="input input-sm" type="number" step="any" value="${br.slope}" oninput="updateBioParam('slope',this.value)" /></div>
+          <div class="field"><label>截距 b (預設 0.0601)</label><input class="input input-sm" type="number" step="any" value="${br.intercept}" oninput="updateBioParam('intercept',this.value)" /></div>
+          <div class="field"><label>目標 Loading (µg)</label><input class="input input-sm" type="number" step="any" value="${br.targetUg}" oninput="updateBioParam('targetUg',this.value)" /></div>
+          <div class="field"><label>含 5X SB 係數 (40/50=0.8)</label><input class="input input-sm" type="number" step="any" value="${br.sbFactor}" oninput="updateBioParam('sbFactor',this.value)" /></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>樣品名稱</th><th>實測 OD<sub id="bio-th-wave">${esc(bioWave)}</sub></th><th>稀釋倍數</th><th>稀釋後 (mg/mL)</th><th>原上清 (mg/mL)</th><th>建議 Loading</th><th>狀態</th><th>備註</th><th class="no-print"></th>
+              </tr>
+            </thead>
+            <tbody>${bioRows || `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:16px;">尚未新增定量樣品，可點擊右上角「＋ 新增樣品」或「⬇️ 一鍵帶入上方收菌菌株」</td></tr>`}</tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. SDS-PAGE 電泳配置與膠圖預覽 -->
+    <section class="card">
+      <div class="card-header collapsible-header ${openSds ? '' : 'collapsed'}" onclick="toggleCardSection('pr_sds', true)">
+        <div class="card-title">
+          <span class="card-chevron">${openSds ? '▼' : '▶'}</span>
+          <span class="card-title-text">🧪 4. SDS-PAGE 電泳配置與膠圖預覽</span>
+          <span class="tag tag-info">${(nb.sdsLanes || []).length} Lanes</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;" class="no-print" onclick="event.stopPropagation()">
           <div style="display:inline-flex;align-items:center;gap:4px;background:#f0fdfa;padding:3px 6px;border-radius:9px;border:1px solid #99f6e4;">
             <input id="sds-batch-kda" class="input input-sm" style="width:115px;background:#fff;" placeholder="預期 kDa (如 45)" onkeydown="if(event.key==='Enter') batchFillExpectedKda()" />
             <button class="btn btn-teal btn-xs" onclick="batchFillExpectedKda()" title="自動套用到全部樣品 Lane（略過 Marker）">⬇️ 一鍵填入全部</button>
@@ -2201,14 +2478,16 @@ function renderProduction(nb) {
           <button class="btn btn-primary btn-xs" onclick="addLane()">＋ 新增 Lane</button>
         </div>
       </div>
-      <div class="table-wrap">
-        <table id="sds-lanes-table" style="min-width:640px;">
-          <thead><tr><th class="no-print" style="width:32px;text-align:center;" title="上下拖動排序">⇅</th><th>Lane</th><th>樣品名稱</th><th>Loading 體積</th><th>預期片段 (kDa)</th><th>備註</th><th class="no-print"></th></tr></thead>
-          <tbody id="sds-lanes-tbody">${laneRows || `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:16px;">尚未新增 Lane，可點擊右上角「＋ 新增 Lane」或於上方按「⬇️ 一鍵帶入上方收菌菌株」</td></tr>`}</tbody>
-        </table>
+      <div class="${openSds ? '' : 'hidden'}">
+        <div class="table-wrap">
+          <table id="sds-lanes-table" style="min-width:640px;">
+            <thead><tr><th class="no-print" style="width:32px;text-align:center;" title="上下拖動排序">⇅</th><th>Lane</th><th>樣品名稱</th><th>Loading 體積</th><th>預期片段 (kDa)</th><th>備註</th><th class="no-print"></th></tr></thead>
+            <tbody id="sds-lanes-tbody">${laneRows || `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:16px;">尚未新增 Lane，可點擊右上角「＋ 新增 Lane」或於上方按「⬇️ 一鍵帶入上方收菌菌株」</td></tr>`}</tbody>
+          </table>
+        </div>
+        <div id="sds-gel-sim-wrap" style="margin-top:14px;">${renderSdsGelSimHtml(nb)}</div>
+        <div id="real-gel-annot-wrap">${renderRealGelAnnotHtml(nb)}</div>
       </div>
-      <div id="sds-gel-sim-wrap" style="margin-top:14px;">${renderSdsGelSimHtml(nb)}</div>
-      <div id="real-gel-annot-wrap">${renderRealGelAnnotHtml(nb)}</div>
     </section>
   `;
 }
@@ -2862,6 +3141,7 @@ function handlePhotoUpload(ev) {
   ev.target.value = '';
 }
 function renderPhotos(nb) {
+  syncPhotosCollapseUI(nb);
   const grid = document.getElementById('photo-grid');
   const photos = nb.photos || [];
   if (!photos.length) { grid.innerHTML = ''; return; }
@@ -2968,19 +3248,28 @@ function renderNotebookList() {
 }
 
 function switchNotebook(id) {
-  STATE.activeId = id;
-  persistLocal(false);
-  renderAll();
+  openEditor(id);
   closeModal('modal-open');
 }
 function deleteNotebook(id) {
-  if (Object.keys(STATE.notebooks).length <= 1) { alert('至少需保留一本紀錄本'); return; }
-  if (!confirm('確定刪除此本機紀錄本？（不會刪除已存到 Google 雲端的 Excel 檔）')) return;
+  const target = STATE.notebooks[id];
+  const label = target ? (target.title || '未命名') : '';
+  if (!confirm(`確定刪除本機紀錄本「${label}」？（不會刪除已存到 Google 雲端的 Excel 檔）`)) return;
   delete STATE.notebooks[id];
-  if (STATE.activeId === id) STATE.activeId = Object.keys(STATE.notebooks)[0];
+  const keys = Object.keys(STATE.notebooks);
+  if (STATE.activeId === id) {
+    STATE.activeId = keys.length ? keys[0] : null;
+  }
   persistLocal(false);
-  renderAll();
+  if (APP_VIEW === 'editor' && (!STATE.activeId || !STATE.notebooks[STATE.activeId])) {
+    goHome();
+  } else if (APP_VIEW === 'editor') {
+    renderAll();
+  } else {
+    renderHomeDashboard();
+  }
   renderNotebookList();
+  showToast(`已刪除本機紀錄本${label ? '：' + label : ''}`);
 }
 function openNewModal() { document.getElementById('modal-new').classList.remove('hidden'); }
 function createNewNotebook(type) {
@@ -2989,7 +3278,7 @@ function createNewNotebook(type) {
   STATE.notebooks[nb.id] = nb;
   STATE.activeId = nb.id;
   persistLocal(false);
-  renderAll();
+  openEditor(nb.id);
   closeModal('modal-new');
   showToast(`已建立新紀錄本：${TEMPLATES[type].label}`);
 }
@@ -3084,7 +3373,7 @@ function executeContinueExperiment(targetType) {
   STATE.notebooks[nextNb.id] = nextNb;
   STATE.activeId = nextNb.id;
   persistLocal(true);
-  renderAll();
+  openEditor(nextNb.id);
   closeModal('modal-continue');
   showToast(`已帶入 ${selected.length} 株菌株並建立「${TEMPLATES[targetType].label}」`);
 }
@@ -4149,10 +4438,208 @@ function startDryBathTicker() {
   DRYBATH_TICK_INTERVAL = setInterval(updateDryBathLiveTick, 1000);
 }
 
+// ============================================================================
+// 🏠 紀錄簿首頁控制器（預設直達首頁 · 不自動新建紀錄本）
+// ============================================================================
+let APP_VIEW = 'home'; // 'home' | 'editor'
+let HOME_TYPE_FILTER = 'all';
+
+function updateAppViewChrome() {
+  const isHome = APP_VIEW === 'home';
+  const homeEl = document.getElementById('view-home');
+  const edEl = document.getElementById('view-editor');
+  if (homeEl) homeEl.classList.toggle('hidden', !isHome);
+  if (edEl) edEl.classList.toggle('hidden', isHome);
+
+  const btnHome = document.getElementById('btn-back-home');
+  if (btnHome) btnHome.classList.toggle('hidden', isHome);
+
+  document.querySelectorAll('.editor-only').forEach(el => {
+    if (el.id === 'btn-drive-save') {
+      el.classList.toggle('hidden', isHome || !GOOGLE_AUTH.accessToken);
+    } else {
+      el.classList.toggle('hidden', isHome);
+    }
+  });
+}
+
+function goHome() {
+  if (APP_VIEW === 'editor' && getActiveNb()) {
+    persistLocal(false);
+  }
+  APP_VIEW = 'home';
+  updateAppViewChrome();
+  renderHomeDashboard();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function openEditor(id) {
+  if (!id || !STATE.notebooks[id]) {
+    showToast('找不到該紀錄本');
+    goHome();
+    return;
+  }
+  STATE.activeId = id;
+  APP_VIEW = 'editor';
+  persistLocal(false);
+  updateAppViewChrome();
+  renderAll();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function viewNotebookReportFromHome(id) {
+  if (!id || !STATE.notebooks[id]) return;
+  STATE.activeId = id;
+  openMeetingReport();
+}
+
+function exportNotebookFromHome(id) {
+  const nb = STATE.notebooks[id];
+  if (!nb) return;
+  const wb = buildWorkbookFromNotebook(nb);
+  const filename = sanitizeFilename(nb.title);
+  XLSX.writeFile(wb, filename);
+  showToast(`已下載 Excel：${filename}`);
+}
+
+function setHomeTypeFilter(type, btnEl) {
+  HOME_TYPE_FILTER = type;
+  document.querySelectorAll('#home-type-chips .home-chip').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+  renderHomeDashboard();
+}
+
+function renderHomeDashboard() {
+  const allLocal = Object.values(STATE.notebooks || {});
+  const statLocal = document.getElementById('home-stat-local');
+  const statCloud = document.getElementById('home-stat-cloud');
+  const statToday = document.getElementById('home-stat-today');
+
+  if (statLocal) statLocal.textContent = `${allLocal.length} 本`;
+  if (statCloud) {
+    statCloud.textContent = GOOGLE_AUTH.accessToken
+      ? `${(GOOGLE_AUTH.driveFiles || []).length} 份`
+      : (GOOGLE_AUTH.userEmail ? '待連線' : '未登入');
+  }
+  if (statToday) statToday.textContent = todayStr().slice(5);
+
+  const kw = (document.getElementById('home-search')?.value || '').trim().toLowerCase();
+  const filtered = allLocal
+    .filter(nb => {
+      if (HOME_TYPE_FILTER !== 'all' && nb.type !== HOME_TYPE_FILTER) return false;
+      if (!kw) return true;
+      const strainText = (nb.strains || []).map(s => s.name || '').join(' ');
+      const hay = `${nb.title || ''} ${nb.operator || ''} ${nb.project || ''} ${nb.notes || ''} ${nb.date || ''} ${strainText}`.toLowerCase();
+      return hay.includes(kw);
+    })
+    .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+
+  const gridEl = document.getElementById('home-local-grid');
+  if (gridEl) {
+    if (!allLocal.length) {
+      gridEl.innerHTML = `
+        <div class="home-empty-state">
+          <div style="font-size:36px;margin-bottom:8px;">🧪</div>
+          <div style="font-size:15px;font-weight:800;color:var(--primary);margin-bottom:4px;">目前還沒有本機實驗紀錄本</div>
+          <div style="font-size:12.5px;margin-bottom:14px;">點擊上方「＋ 新增紀錄本」選擇今天要做的實驗，或登入 Google 帳號從雲端讀取既有 .xlsx 紀錄。</div>
+          <button class="btn btn-primary" onclick="openNewModal()">＋ 立即新增第一本紀錄本</button>
+        </div>`;
+    } else if (!filtered.length) {
+      gridEl.innerHTML = `<div class="home-empty-state">找不到符合「${esc(kw)}」或該分類的紀錄本。</div>`;
+    } else {
+      gridEl.innerHTML = `<div class="home-nb-grid">` + filtered.map(nb => {
+        const tpl = TEMPLATES[nb.type] || { icon: '📓', label: '實驗紀錄' };
+        const strainCnt = (nb.strains || []).length;
+        const photoCnt = (nb.photos || []).length;
+        const upd = nb.updatedAt ? new Date(nb.updatedAt).toLocaleString('zh-TW', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false }) : '-';
+        return `
+          <div class="home-nb-card">
+            <div>
+              <div class="home-nb-top">
+                <span class="tpl-badge">${tpl.icon} ${esc(tpl.label)}</span>
+                ${nb.driveFileId ? '<span class="tag tag-ok">☁️ 雲端同步</span>' : '<span class="tag tag-info">💾 本機</span>'}
+              </div>
+              <div class="home-nb-title">${esc(nb.title || '未命名紀錄本')}</div>
+              <div class="home-nb-meta">
+                <span>📅 ${esc(nb.date || '-')}</span>
+                ${nb.operator ? `<span>👤 ${esc(nb.operator)}</span>` : ''}
+                ${nb.project ? `<span>🏷️ ${esc(nb.project)}</span>` : ''}
+              </div>
+              <div class="home-nb-summary" style="margin-top:8px;">
+                <span>🧬 樣本：<strong>${strainCnt}</strong></span>
+                <span>📷 照片：<strong>${photoCnt}</strong></span>
+                <span style="margin-left:auto;color:var(--muted);">更新 ${esc(upd)}</span>
+              </div>
+            </div>
+            <div class="home-nb-actions">
+              <button class="btn btn-primary btn-xs" style="flex:1;" onclick="openEditor('${nb.id}')">✏️ 開啟編輯</button>
+              <button class="btn btn-teal btn-xs" onclick="viewNotebookReportFromHome('${nb.id}')" title="免進編輯頁，直接查看乾淨 Meeting 報告">👁️ 查看報告</button>
+              <button class="btn btn-outline btn-xs" onclick="exportNotebookFromHome('${nb.id}')" title="下載 Excel 檔">⬇️</button>
+              <button class="btn btn-danger btn-xs" onclick="deleteNotebook('${nb.id}')" title="刪除此本機紀錄本">🗑️</button>
+            </div>
+          </div>`;
+      }).join('') + `</div>`;
+    }
+  }
+
+  renderHomeDriveList();
+}
+
+function renderHomeDriveList() {
+  const wrap = document.getElementById('home-drive-list');
+  const refBtn = document.getElementById('home-btn-refresh-drive');
+  if (!wrap) return;
+
+  if (!GOOGLE_AUTH.accessToken) {
+    if (refBtn) refBtn.classList.add('hidden');
+    wrap.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px;background:#f8fafc;border-radius:10px;border:1px dashed #cbd5e1;">
+        <div style="font-size:12.5px;color:var(--muted);">
+          ${GOOGLE_AUTH.userEmail
+            ? `已記住帳號 <strong>${esc(GOOGLE_AUTH.userEmail)}</strong>，點擊右側「一鍵連線」即可檢視並讀取雲端硬碟裡的 <code>.xlsx</code> 紀錄本。`
+            : '登入個人 Google 帳號後，此處會直接列出你雲端硬碟 <strong>PTC_個人實驗紀錄本</strong> 內的全部 Excel 紀錄本。'}
+        </div>
+        <button class="btn btn-google btn-sm" onclick="handleGoogleSignIn(false)">
+          ${GOOGLE_AUTH.userEmail ? '⚡ 一鍵連線雲端' : '🔐 登入 Google 帳號'}
+        </button>
+      </div>`;
+    return;
+  }
+
+  if (refBtn) refBtn.classList.remove('hidden');
+  const kw = (document.getElementById('home-search')?.value || '').trim().toLowerCase();
+  const files = (GOOGLE_AUTH.driveFiles || []).filter(f => !kw || f.name.toLowerCase().includes(kw));
+
+  const statCloud = document.getElementById('home-stat-cloud');
+  if (statCloud) statCloud.textContent = `${(GOOGLE_AUTH.driveFiles || []).length} 份`;
+
+  if (!files.length) {
+    wrap.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:10px;background:#f8fafc;border-radius:10px;">雲端資料夾內尚無符合條件的 .xlsx 紀錄本。</div>';
+    return;
+  }
+
+  wrap.innerHTML = files.map(f => {
+    const mod = f.modifiedTime ? new Date(f.modifiedTime).toLocaleString('zh-TW', {hour12:false}) : '';
+    return `
+      <div class="nb-item">
+        <div style="min-width:0;">
+          <div style="font-weight:800;font-size:13.5px;color:var(--primary);word-break:break-word;">📗 ${esc(f.name)}</div>
+          <div style="font-size:11.5px;color:var(--muted);">雲端最後修改：${esc(mod)}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button class="btn btn-primary btn-xs" onclick="loadNotebookFromDrive('${f.id}', '${esc(f.name)}')">📥 讀取編輯</button>
+          ${f.webViewLink ? `<a class="btn btn-outline btn-xs" href="${esc(f.webViewLink)}" target="_blank" style="text-decoration:none;">🔗 檢視</a>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+}
+
 // Init
 loadState();
+APP_VIEW = 'home';
+updateAppViewChrome();
 updateCloudUI();
-renderAll();
+renderHomeDashboard();
 startDryBathTicker();
 restoreGoogleSessionOnLoad();
 </script>
