@@ -641,6 +641,7 @@ function makeDefaultNotebook(type) {
       sbFactor: 0.8,
       rows: []
     };
+    base.odWave = '550';
     base.sdsLanes = [];
     base.sdsGelPct = '12';
   }
@@ -776,22 +777,23 @@ function buildWorkbookFromNotebook(nb) {
     ws2['!cols'] = [{wch:18},{wch:16},{wch:14},{wch:14},{wch:12},{wch:12},{wch:12},{wch:12},{wch:22}];
     XLSX.utils.book_append_sheet(wb, ws2, '多菌株NanoDrop定量');
   } else if (nb.type === 'production') {
-    const rows = [['菌株名稱', '培養後測值 OD550', '稀釋倍數', '培養原始 OD550', '回溶測值 OD550', '回溶稀釋倍數', '回溶原始 OD550', '取菌液至OD20 (µL)', '補Buffer至1mL (µL)', '備註']];
+    const w = nb.odWave || '550';
+    const rows = [['菌株名稱', `測得 OD${w}`, '倍數', `原培養 OD${w}`, `回溶 OD${w}`, '取菌液至OD20 (µL)', '補Buffer至1mL (µL)', '備註']];
     (nb.strains || []).forEach(r => {
       const c1 = parseFloat(r.odCult), d1 = parseFloat(r.dilCult) || 1;
       const origCult = !isNaN(c1) ? +(c1 * d1).toFixed(2) : '';
-      const c2 = parseFloat(r.odResus), d2 = parseFloat(r.dilResus) || 1;
-      const origResus = !isNaN(c2) ? +(c2 * d2).toFixed(2) : '';
+      const resusVal = (r.odResus === undefined) ? '20' : r.odResus;
+      const c2 = parseFloat(resusVal);
       let takeUl = '', bufUl = '';
-      if (origResus && origResus > 0) {
-        const t = (20 / origResus) * 1000;
+      if (!isNaN(c2) && c2 > 0) {
+        const t = (20 / c2) * 1000;
         takeUl = +t.toFixed(1);
         bufUl = +(1000 - t).toFixed(1);
       }
-      rows.push([r.name, r.odCult, d1, origCult, r.odResus, d2, origResus, takeUl, bufUl, r.note]);
+      rows.push([r.name, r.odCult, `${d1}x`, origCult, resusVal, takeUl, bufUl, r.note]);
     });
     const ws2 = XLSX.utils.aoa_to_sheet(rows);
-    ws2['!cols'] = [{wch:16},{wch:15},{wch:10},{wch:14},{wch:14},{wch:12},{wch:14},{wch:18},{wch:18},{wch:20}];
+    ws2['!cols'] = [{wch:16},{wch:14},{wch:10},{wch:14},{wch:14},{wch:18},{wch:18},{wch:22}];
     XLSX.utils.book_append_sheet(wb, ws2, '多菌株收菌與稀釋');
 
     // Sheet 3: BIO-RAD & SDS-PAGE
@@ -1467,27 +1469,60 @@ function calcBioRadRow(row, br) {
   };
 }
 
+const OD_WAVE_PRESETS = ['550', '600', '730'];
+const DIL_PRESETS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 50, 100];
+
 function renderProduction(nb) {
+  const odWave = String(nb.odWave || '550');
+  const isCustomWave = !!nb.odWaveCustom || !OD_WAVE_PRESETS.includes(odWave);
+
+  const waveControlHtml = isCustomWave
+    ? `<div style="display:inline-flex;align-items:center;gap:4px;background:#f0fdfa;padding:3px 6px;border-radius:9px;border:1px solid #99f6e4;">
+         <span style="font-size:11.5px;font-weight:700;color:var(--primary);">波長 OD</span>
+         <input id="pr-wave-custom-inp" class="input input-sm" type="number" inputmode="numeric" style="width:68px;background:#fff;" value="${esc(odWave)}" placeholder="如 550" oninput="onOdWaveCustomInput(this.value)" />
+         <button class="btn btn-outline btn-xs" onclick="setOdWavePreset('550')" title="切換回預設波長選單">▾</button>
+       </div>`
+    : `<div style="display:inline-flex;align-items:center;gap:4px;background:#f0fdfa;padding:3px 6px;border-radius:9px;border:1px solid #99f6e4;">
+         <span style="font-size:11.5px;font-weight:700;color:var(--primary);">波長</span>
+         <select class="input input-sm" style="width:auto;min-width:96px;background:#fff;font-weight:700;" onchange="onOdWaveSelect(this.value)">
+           <option value="550" ${odWave==='550'?'selected':''}>OD 550</option>
+           <option value="600" ${odWave==='600'?'selected':''}>OD 600</option>
+           <option value="730" ${odWave==='730'?'selected':''}>OD 730</option>
+           <option value="__custom__">✏️ 自訂波長...</option>
+         </select>
+       </div>`;
+
   const harvestRows = (nb.strains || []).map((r, i) => {
-    const c1 = parseFloat(r.odCult), d1 = parseFloat(r.dilCult) || 1;
+    const c1 = parseFloat(r.odCult);
+    const d1Num = parseFloat(r.dilCult);
+    const d1 = (!isNaN(d1Num) && d1Num > 0) ? d1Num : 10;
     const orig1 = !isNaN(c1) ? (c1 * d1).toFixed(2) : '-';
-    const c2 = parseFloat(r.odResus), d2 = parseFloat(r.dilResus) || 1;
-    const orig2 = !isNaN(c2) ? (c2 * d2) : null;
+    const resusVal = (r.odResus === undefined) ? '20' : r.odResus;
+    const orig2 = parseFloat(resusVal);
     let takeStr = '-', bufStr = '-';
-    if (orig2 && orig2 > 0) {
+    if (!isNaN(orig2) && orig2 > 0) {
       const t = (20 / orig2) * 1000;
       takeStr = t > 1000 ? `<span class="tag tag-warn">OD<20 不足</span>` : `${t.toFixed(1)} µL`;
       bufStr = t > 1000 ? '-' : `${(1000 - t).toFixed(1)} µL`;
     }
+    const isCustomDil = !!r.dilCultCustom || !DIL_PRESETS.includes(Number(r.dilCult === '' ? -1 : d1));
+    const dilCellHtml = isCustomDil
+      ? `<div style="display:inline-flex;align-items:center;gap:3px;">
+           <input class="input input-sm" type="number" inputmode="decimal" step="any" style="width:62px;" value="${esc(r.dilCult)}" placeholder="倍數" oninput="updateStrain(${i},'dilCult',this.value,true)" />
+           <button class="btn btn-outline btn-xs no-print" style="padding:3px 5px;" onclick="toggleStrainDilCustom(${i}, false)" title="切回下拉選單">▾</button>
+         </div>`
+      : `<select class="input input-sm" style="width:86px;font-weight:700;" onchange="onStrainDilSelect(${i}, this.value)">
+           ${DIL_PRESETS.map(v => `<option value="${v}" ${Number(d1)===v?'selected':''}>${v}x</option>`).join('')}
+           <option value="__custom__">✏️ 自訂</option>
+         </select>`;
+
     return `
       <tr>
         <td><input class="input input-sm" value="${esc(r.name)}" oninput="updateStrain(${i},'name',this.value)" /></td>
-        <td><input class="input input-sm" type="number" step="any" value="${esc(r.odCult)}" placeholder="測值" oninput="updateStrain(${i},'odCult',this.value,true)" /></td>
-        <td><input class="input input-sm" type="number" step="any" style="width:65px;" value="${esc(r.dilCult)}" oninput="updateStrain(${i},'dilCult',this.value,true)" /></td>
+        <td><input class="input input-sm" type="number" inputmode="decimal" step="any" value="${esc(r.odCult)}" placeholder="測值" oninput="updateStrain(${i},'odCult',this.value,true)" /></td>
+        <td>${dilCellHtml}</td>
         <td class="calc-val" id="pr-orig1-${i}">${orig1}</td>
-        <td><input class="input input-sm" type="number" inputmode="decimal" step="any" value="${esc(r.odResus)}" placeholder="回溶測值" oninput="updateStrain(${i},'odResus',this.value,true)" /></td>
-        <td><input class="input input-sm" type="number" inputmode="decimal" step="any" style="width:65px;" value="${esc(r.dilResus)}" oninput="updateStrain(${i},'dilResus',this.value,true)" /></td>
-        <td class="calc-val" id="pr-orig2-${i}">${orig2 ? orig2.toFixed(2) : '-'}</td>
+        <td><input class="input input-sm" type="number" inputmode="decimal" step="any" value="${esc(resusVal)}" placeholder="預設 20" oninput="updateStrain(${i},'odResus',this.value,true)" /></td>
         <td class="calc-val" id="pr-take-${i}">${takeStr}</td>
         <td class="calc-val" id="pr-buf-${i}">${bufStr}</td>
         <td><input class="input input-sm" value="${esc(r.note)}" oninput="updateStrain(${i},'note',this.value)" /></td>
@@ -1528,17 +1563,20 @@ function renderProduction(nb) {
   return `
     <section class="card">
       <div class="card-header">
-        <div class="card-title">🧫 1. 多菌株收菌與 OD₅₅₀ = 20 (1 mL) 稀釋計算表</div>
-        <button class="btn btn-primary btn-xs no-print" onclick="addStrain('production')">＋ 新增菌株</button>
+        <div class="card-title">🧫 1. 多菌株收菌與 OD<sub id="pr-title-wave">${esc(odWave)}</sub> = 20 (1 mL) 稀釋計算表</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" class="no-print">
+          ${waveControlHtml}
+          <button class="btn btn-primary btn-xs" onclick="addStrain('production')">＋ 新增菌株</button>
+        </div>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>菌株名稱</th><th>培養 OD₅₅₀</th><th>倍數</th><th>原培養 OD</th><th>回溶 OD₅₅₀</th><th>倍數</th><th>原回溶 OD</th><th>取菌液 (µL)</th><th>補Buffer (µL)</th><th>備註</th><th class="no-print"></th>
+              <th>菌株名稱</th><th>測得 OD<sub id="pr-th-meas-wave">${esc(odWave)}</sub></th><th>倍數</th><th>原培養 OD</th><th>回溶 OD<sub id="pr-th-resus-wave">${esc(odWave)}</sub></th><th>取菌液 (µL)</th><th>補Buffer (µL)</th><th>備註</th><th class="no-print"></th>
             </tr>
           </thead>
-          <tbody>${harvestRows || `<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:16px;">尚未新增菌株，請點擊右上角「＋ 新增菌株」</td></tr>`}</tbody>
+          <tbody>${harvestRows || `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:16px;">尚未新增菌株，請點擊右上角「＋ 新增菌株」</td></tr>`}</tbody>
         </table>
       </div>
     </section>
@@ -1641,22 +1679,22 @@ function refreshStrainRowCalc(i) {
     if (elUg) elUg.textContent = totalUg;
     if (elBadge) elBadge.innerHTML = badge;
   } else if (nb.type === 'production') {
-    const c1 = parseFloat(r.odCult), d1 = parseFloat(r.dilCult) || 1;
+    const c1 = parseFloat(r.odCult);
+    const d1Num = parseFloat(r.dilCult);
+    const d1 = (!isNaN(d1Num) && d1Num > 0) ? d1Num : 10;
     const orig1 = !isNaN(c1) ? (c1 * d1).toFixed(2) : '-';
-    const c2 = parseFloat(r.odResus), d2 = parseFloat(r.dilResus) || 1;
-    const orig2 = !isNaN(c2) ? (c2 * d2) : null;
+    const resusVal = (r.odResus === undefined) ? '20' : r.odResus;
+    const orig2 = parseFloat(resusVal);
     let takeStr = '-', bufStr = '-';
-    if (orig2 && orig2 > 0) {
+    if (!isNaN(orig2) && orig2 > 0) {
       const t = (20 / orig2) * 1000;
       takeStr = t > 1000 ? `<span class="tag tag-warn">OD<20 不足</span>` : `${t.toFixed(1)} µL`;
       bufStr = t > 1000 ? '-' : `${(1000 - t).toFixed(1)} µL`;
     }
     const el1 = document.getElementById(`pr-orig1-${i}`);
-    const el2 = document.getElementById(`pr-orig2-${i}`);
     const elT = document.getElementById(`pr-take-${i}`);
     const elB = document.getElementById(`pr-buf-${i}`);
     if (el1) el1.textContent = orig1;
-    if (el2) el2.textContent = orig2 ? orig2.toFixed(2) : '-';
     if (elT) elT.innerHTML = takeStr;
     if (elB) elB.textContent = bufStr;
   }
@@ -1667,10 +1705,70 @@ function addStrain(type) {
   if (type === 'transformation') nb.strains.push({ name: `樣品 ${n}`, host: 'DH5α', dna: '', od10x: '', odPost: '', note: '' });
   else if (type === 'plasmid') nb.strains.push({ name: `Clone #${n}`, conc: '', vol: 60, a260_280: '', a260_230: '', storage: '-20°C', note: '' });
   else if (type === 'chromosome') nb.strains.push({ name: `菌株 #${n}`, gram: '陰性 (E. coli)', conc: '', vol: 200, a260_280: '', a260_230: '', note: '' });
-  else if (type === 'production') nb.strains.push({ name: `菌株 #${n}`, odCult: '', dilCult: 10, odResus: '', dilResus: 10, note: '' });
+  else if (type === 'production') nb.strains.push({ name: `菌株 #${n}`, odCult: '', dilCult: 10, dilCultCustom: false, odResus: '20', note: '' });
   persistLocal(true);
   renderAll();
 }
+
+function onOdWaveSelect(val) {
+  const nb = getActiveNb();
+  if (val === '__custom__') {
+    nb.odWaveCustom = true;
+    persistLocal(true);
+    renderAll();
+    const inp = document.getElementById('pr-wave-custom-inp');
+    if (inp) { inp.focus(); inp.select(); }
+  } else {
+    nb.odWave = val;
+    nb.odWaveCustom = false;
+    persistLocal(true);
+    renderAll();
+  }
+}
+function setOdWavePreset(val) {
+  const nb = getActiveNb();
+  nb.odWave = val;
+  nb.odWaveCustom = false;
+  persistLocal(true);
+  renderAll();
+}
+function onOdWaveCustomInput(val) {
+  const nb = getActiveNb();
+  nb.odWave = val;
+  nb.odWaveCustom = true;
+  persistLocal(true);
+  const wText = val || '550';
+  const elTitle = document.getElementById('pr-title-wave');
+  const elMeas = document.getElementById('pr-th-meas-wave');
+  const elResus = document.getElementById('pr-th-resus-wave');
+  if (elTitle) elTitle.textContent = wText;
+  if (elMeas) elMeas.textContent = wText;
+  if (elResus) elResus.textContent = wText;
+}
+function onStrainDilSelect(idx, val) {
+  const nb = getActiveNb();
+  if (val === '__custom__') {
+    nb.strains[idx].dilCultCustom = true;
+    persistLocal(true);
+    renderAll();
+  } else {
+    nb.strains[idx].dilCult = Number(val);
+    nb.strains[idx].dilCultCustom = false;
+    persistLocal(true);
+    refreshStrainRowCalc(idx);
+  }
+}
+function toggleStrainDilCustom(idx, isCustom) {
+  const nb = getActiveNb();
+  nb.strains[idx].dilCultCustom = isCustom;
+  if (!isCustom) {
+    const cur = Number(nb.strains[idx].dilCult);
+    if (!DIL_PRESETS.includes(cur)) nb.strains[idx].dilCult = 10;
+  }
+  persistLocal(true);
+  renderAll();
+}
+
 function removeStrain(idx) {
   const nb = getActiveNb();
   nb.strains.splice(idx, 1);
