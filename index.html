@@ -279,6 +279,178 @@
     }
 
 
+
+    /* Collapsible SOP Card */
+    .sop-header-toggle {
+      cursor: pointer; user-select: none;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
+    }
+    .sop-header-toggle.collapsed {
+      margin-bottom: 0 !important; padding-bottom: 0 !important; border-bottom: none !important;
+    }
+    .sop-chevron {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 24px; height: 24px; border-radius: 7px;
+      background: #f1f5f9; color: var(--primary); font-size: 12px; font-weight: 800;
+      transition: transform 0.18s ease;
+    }
+
+    /* Production Buffer Config Bar */
+    .buf-config-bar {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+
+    /* Interactive BIO-RAD + 4x5 Dry Bath */
+    .biorad-interactive-box {
+      margin-top: 12px;
+      background: linear-gradient(180deg, #f8fafc, #f0f9ff);
+      border: 1.5px solid #93c5fd;
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .reagent-stat-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0;
+    }
+    @media (max-width: 600px) { .reagent-stat-grid { grid-template-columns: 1fr; } }
+    .reagent-stat {
+      background: #fff; border: 1px solid #bfdbfe; border-radius: 10px;
+      padding: 8px 10px; text-align: center;
+    }
+    .reagent-stat .rs-lbl { font-size: 11px; font-weight: 700; color: var(--muted); }
+    .reagent-stat .rs-val { font-size: 19px; font-weight: 900; color: var(--primary); margin-top: 2px; }
+    .reagent-stat.teal { border-color: #99f6e4; background: #f0fdfa; }
+    .reagent-stat.teal .rs-val { color: var(--teal); }
+
+    /* 4x5 Dry Bath Block */
+    .drybath-machine {
+      background: #1e293b; border: 3px solid #334155; border-radius: 16px;
+      padding: 12px; margin-top: 10px; color: #f8fafc;
+      box-shadow: inset 0 2px 8px rgba(0,0,0,0.35);
+    }
+    .drybath-top-display {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+      padding-bottom: 8px; border-bottom: 1px solid #334155;
+    }
+    .drybath-led {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #020617; color: #38bdf8; border: 1px solid #0ea5e9;
+      padding: 3px 10px; border-radius: 8px; font-size: 13px; font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+    .drybath-grid {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .drybath-well {
+      min-height: 76px; border-radius: 12px;
+      background: #0f172a; border: 2px dashed #475569;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 5px 4px; text-align: center; position: relative;
+      transition: all 0.15s ease; cursor: pointer;
+    }
+    .drybath-well:hover { border-color: #38bdf8; background: #172554; }
+    .drybath-well.drag-over {
+      border: 2px solid #5eead4 !important; background: #134e4a !important;
+      transform: scale(1.03);
+    }
+    .drybath-well.can-place {
+      border-color: #5eead4; animation: wellHintPulse 1.4s infinite;
+    }
+    @keyframes wellHintPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(94,234,212,0.35); }
+      50% { box-shadow: 0 0 0 4px rgba(94,234,212,0.18); }
+    }
+    .drybath-well.occupied {
+      border-style: solid; border-color: #38bdf8;
+      background: linear-gradient(180deg, #1e3a8a, #0f172a);
+    }
+    .drybath-well.occupied.is-blank {
+      border-color: #2dd4bf;
+      background: linear-gradient(180deg, #115e59, #0f172a);
+    }
+    .drybath-well.ready {
+      border-style: solid; border-color: #f87171;
+      background: linear-gradient(180deg, #991b1b, #450a0a);
+      animation: wellAlarmPulse 0.9s infinite;
+    }
+    @keyframes wellAlarmPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(248,113,113,0.75); }
+      50% { box-shadow: 0 0 0 7px rgba(248,113,113,0); }
+    }
+    .well-coord {
+      position: absolute; top: 3px; left: 5px;
+      font-size: 9px; font-weight: 700; color: #64748b;
+    }
+    .well-name {
+      font-size: 11px; font-weight: 800; color: #f8fafc;
+      max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      padding: 0 2px;
+    }
+    .well-time {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px; font-weight: 900; color: #5eead4; margin-top: 2px;
+    }
+    .drybath-well.ready .well-time { color: #fef08a; font-size: 11px; }
+
+    /* Sample Tube Rack (Below Dry Bath) */
+    .tube-rack-box {
+      margin-top: 12px; background: #fff; border: 1.5px solid #cbd5e1;
+      border-radius: 12px; padding: 12px;
+    }
+    .tube-rack-grid {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;
+    }
+    .tube-chip {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 10px 6px 8px; border-radius: 12px;
+      border: 1.5px solid #cbd5e1; background: #f8fafc;
+      cursor: grab; user-select: none; touch-action: none;
+      transition: all 0.15s ease;
+    }
+    .tube-chip:hover { border-color: var(--primary); background: #eff6ff; transform: translateY(-1px); }
+    .tube-chip.selected {
+      border-color: var(--teal); background: #f0fdfa;
+      box-shadow: 0 0 0 3px rgba(13,148,136,0.22);
+    }
+    .tube-chip.is-blank { border-color: #99f6e4; background: #f0fdfa; }
+    .tube-chip.done { opacity: 0.72; background: #f0fdf4; border-color: #86efac; }
+    .tube-icon {
+      width: 18px; height: 34px; position: relative; flex-shrink: 0;
+      display: inline-flex; flex-direction: column; align-items: center;
+    }
+    .tube-cap {
+      width: 18px; height: 6px; border-radius: 3px 3px 1px 1px;
+      background: #0f4c81;
+    }
+    .tube-chip.is-blank .tube-cap { background: #0d9488; }
+    .tube-chip.done .tube-cap { background: #16a34a; }
+    .tube-body {
+      width: 13px; height: 26px; margin-top: 1px;
+      border: 1.5px solid #94a3b8; border-top: none;
+      border-radius: 0 0 7px 7px; background: linear-gradient(180deg, #fff 38%, #60a5fa 38%);
+    }
+    .tube-chip.is-blank .tube-body { background: linear-gradient(180deg, #fff 38%, #5eead4 38%); }
+    .tube-chip.done .tube-body { background: linear-gradient(180deg, #fff 38%, #86efac 38%); }
+
+    .touch-drag-ghost {
+      position: fixed; z-index: 300; pointer-events: none;
+      background: #0f4c81; color: #fff; padding: 6px 12px;
+      border-radius: 999px; font-size: 12.5px; font-weight: 800;
+      box-shadow: 0 10px 25px rgba(15,23,42,0.35);
+      transform: translate(-50%, -120%);
+    }
+
+    @media (max-width: 520px) {
+      .drybath-grid { gap: 5px; }
+      .drybath-well { min-height: 66px; padding: 4px 2px; }
+      .well-name { font-size: 10px; }
+      .well-time { font-size: 11px; }
+    }
+
     /* Meeting Report Overlay */
     .report-overlay {
       position: fixed; inset: 0; z-index: 200;
@@ -818,6 +990,9 @@ function makeDefaultNotebook(type) {
     base.odWave = '550';
     base.targetOd = 20;
     base.bioWave = '595';
+    base.sopOpen = false;
+    base.bufCfg = { conc: '100', name: 'Sodium phosphate', ph: '7.0' };
+    base.dryBath = { extraMode: 'none', durationSec: 300, tubes: null, slots: Array(20).fill(null) };
     base.sdsLanes = [];
     base.sdsGelPct = '12';
   }
@@ -910,6 +1085,9 @@ function buildWorkbookFromNotebook(nb) {
   if (nb.type === 'transformation') {
     overviewRows.splice(2, 0, ['轉型模式', nb.mode === 'commercial' ? '商用 Competent Cell' : '自製 Competent Cell']);
     steps = nb.mode === 'commercial' ? tpl.stepsCommercial : tpl.stepsSelf;
+  } else if (nb.type === 'production') {
+    overviewRows.splice(2, 0, ['使用緩衝液', formatProdBufferLabel(nb)]);
+    steps = getProductionSopSteps(nb);
   } else {
     steps = tpl.steps;
   }
@@ -1395,8 +1573,9 @@ function renderAll() {
   else if (nb.type === 'production') container.innerHTML = renderProduction(nb);
 
   renderPhotos(nb);
-  if (nb.type === 'production' && typeof drawRealGelCanvas === 'function') {
-    setTimeout(() => drawRealGelCanvas(), 20);
+  if (nb.type === 'production') {
+    if (typeof drawRealGelCanvas === 'function') setTimeout(() => drawRealGelCanvas(), 20);
+    if (typeof updateDryBathLiveTick === 'function') updateDryBathLiveTick();
   }
 }
 
@@ -1417,28 +1596,79 @@ function toggleCheck(stepId, checked) {
   renderAll();
 }
 
-function renderSopSection(title, steps, checks) {
+function getProdBufCfg(nb) {
+  nb.bufCfg = Object.assign({ conc: '100', name: 'Sodium phosphate', ph: '7.0' }, nb.bufCfg || {});
+  return nb.bufCfg;
+}
+
+function formatProdBufferLabel(nb) {
+  const b = getProdBufCfg(nb);
+  const conc = String(b.conc || '100').trim();
+  const name = String(b.name || 'Sodium phosphate').trim();
+  const ph = String(b.ph || '7.0').trim();
+  return `${conc} mM ${name} (pH ${ph})`;
+}
+
+function getProductionSopSteps(nb) {
+  const w = nb.odWave || '550';
+  const bw = nb.bioWave || '595';
+  const targetOd = getProductionTargetOd(nb);
+  const bufLabel = formatProdBufferLabel(nb);
+  return [
+    { id: 'pr1', text: `收菌 1~3：稀釋菌液測 OD${w} → 倒離心管 (±1 g) 4°C 離心 10 min（插冰上）→ 倒掉並用 200 µL pipette 吸乾殘餘上清。`, timers: [{label:'4°C 離心 10分', sec:600}] },
+    { id: 'pr2', text: `收菌 4~5：取 1 mL ${bufLabel} 回溶 (Vortex) → 測 OD${w} 後依上方表格稀釋至 OD${w} = ${targetOd}、1 mL。` },
+    { id: 'pr3', text: '收菌 6~8：超音波破菌 → 4°C 離心 10 min（插冰上）→ 將上清 (SU) 及菌體 (Pellet) 分裝於兩管 tube。', timers: [{label:'4°C 離心 10分', sec:600}] },
+    { id: 'pr_su', text: '上清 SU：取 40 µL 上清 + 10 µL 5X Sample Buffer (Vortex) → 乾浴 95°C、5 min。', timers: [{label:'95°C 5分', sec:300}] },
+    { id: 'pr_pel', text: '菌體 Pellet：加 100 µL 2% SDS 抽吸回溶 → 100°C 10 min → 桌上型離心 10 min → 取 40 µL 上清 + 10 µL 5X Sample Buffer → 95°C 5 min。', timers: [{label:'100°C 10分', sec:600}, {label:'離心 10分', sec:600}, {label:'95°C 5分', sec:300}] },
+    { id: 'pr_bio', text: `蛋白質定量：BIO-RAD 試劑以 MQ 水稀釋 5 倍；上清以 ${bufLabel} 稀釋 4 倍。1.5 mL 試劑 + 30 µL Blank/Sample → 30°C 乾浴 5 min → 測 OD${bw}。`, timers: [{label:'30°C 5分', sec:300}] }
+  ];
+}
+
+function toggleSopCollapse() {
+  const nb = getActiveNb();
+  if (!nb) return;
+  nb.sopOpen = !nb.sopOpen;
+  persistLocal(false);
+  renderAll();
+}
+
+function renderSopSection(title, steps, checks, opts = {}) {
+  const collapsible = !!opts.collapsible;
+  const isOpen = collapsible ? !!opts.isOpen : true;
+  const doneCount = steps.filter(s => checks && checks[s.id]).length;
+  const headerBadgeHtml = opts.headerExtraHtml || '';
+
   return `
-    <section class="card">
-      <div class="card-header">
-        <div class="card-title">${title}</div>
+    <section class="card" id="sop-section-card">
+      <div class="card-header ${collapsible ? 'sop-header-toggle' : ''} ${collapsible && !isOpen ? 'collapsed' : ''}" ${collapsible ? 'onclick="toggleSopCollapse()"' : ''}>
+        <div class="card-title">
+          ${collapsible ? `<span class="sop-chevron">${isOpen ? '▼' : '▶'}</span>` : ''}
+          <span>${title}</span>
+          <span class="tag tag-info">${doneCount}/${steps.length}</span>
+          ${headerBadgeHtml}
+        </div>
+        ${collapsible ? `<button type="button" class="btn btn-outline btn-xs no-print" onclick="event.stopPropagation(); toggleSopCollapse();">${isOpen ? '收合流程 ▲' : '點我展開流程與乾浴機 ▼'}</button>` : ''}
       </div>
-      <div class="sop-list">
-        ${steps.map(s => {
-          const done = !!(checks && checks[s.id]);
-          return `
-            <div class="sop-item ${done ? 'done' : ''}">
-              <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleCheck('${s.id}', this.checked)" />
-              <div class="sop-body">
-                <div class="sop-text">${esc(s.text)}</div>
-                ${s.warn ? `<div class="sop-warn">${esc(s.warn)}</div>` : ''}
-                ${s.note ? `<div class="sop-note" style="white-space:pre-line;">💡 ${esc(s.note)}</div>` : ''}
-              </div>
-              <div class="no-print" style="display:flex;gap:4px;flex-wrap:wrap;">
-                ${(s.timers || []).map(t => `<button class="timer-btn" onclick="startTimer('${esc(t.label)}', ${t.sec})">⏱️ ${esc(t.label)}</button>`).join('')}
-              </div>
-            </div>`;
-        }).join('')}
+      <div class="${isOpen ? '' : 'hidden'}">
+        ${opts.topExtraHtml || ''}
+        <div class="sop-list">
+          ${steps.map(s => {
+            const done = !!(checks && checks[s.id]);
+            return `
+              <div class="sop-item ${done ? 'done' : ''}">
+                <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleCheck('${s.id}', this.checked)" />
+                <div class="sop-body">
+                  <div class="sop-text">${esc(s.text)}</div>
+                  ${s.warn ? `<div class="sop-warn">${esc(s.warn)}</div>` : ''}
+                  ${s.note ? `<div class="sop-note" style="white-space:pre-line;">💡 ${esc(s.note)}</div>` : ''}
+                </div>
+                <div class="no-print" style="display:flex;gap:4px;flex-wrap:wrap;">
+                  ${(s.timers || []).map(t => `<button class="timer-btn" onclick="startTimer('${esc(t.label)}', ${t.sec})">⏱️ ${esc(t.label)}</button>`).join('')}
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+        ${opts.bottomExtraHtml || ''}
       </div>
     </section>`;
 }
@@ -1826,9 +2056,22 @@ function renderProduction(nb) {
       </div>
     </section>
 
+    ${renderSopSection(
+      '📋 大腸桿菌收菌、破菌與定量標準流程',
+      getProductionSopSteps(nb),
+      nb.checks,
+      {
+        collapsible: true,
+        isOpen: !!nb.sopOpen,
+        headerExtraHtml: `<span class="tag tag-ok" id="sop-buf-badge">🧪 ${esc(formatProdBufferLabel(nb))}</span><span id="sop-drybath-summary-badge"></span>`,
+        topExtraHtml: renderProdBufferConfigHtml(nb),
+        bottomExtraHtml: renderBioRadDryBathHtml(nb)
+      }
+    )}
+
     <section class="card">
       <div class="card-header">
-        <div class="card-title">🧪 3. SDS-PAGE 電泳配置</div>
+        <div class="card-title">🧪 3. SDS-PAGE 電泳配置與膠圖預覽</div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;" class="no-print">
           <div style="display:inline-flex;align-items:center;gap:4px;background:#f0fdfa;padding:3px 6px;border-radius:9px;border:1px solid #99f6e4;">
             <input id="sds-batch-kda" class="input input-sm" style="width:115px;background:#fff;" placeholder="預期 kDa (如 45)" onkeydown="if(event.key==='Enter') batchFillExpectedKda()" />
@@ -1846,8 +2089,6 @@ function renderProduction(nb) {
       <div id="sds-gel-sim-wrap" style="margin-top:14px;">${renderSdsGelSimHtml(nb)}</div>
       <div id="real-gel-annot-wrap">${renderRealGelAnnotHtml(nb)}</div>
     </section>
-
-    ${renderSopSection('📋 大腸桿菌收菌、破菌與定量標準流程', TEMPLATES.production.steps, nb.checks)}
   `;
 }
 
@@ -3194,10 +3435,605 @@ function saveRealGelToPhotos() {
   showToast('已將標註膠圖存入本紀錄本照片（同步顯示於 Meeting 報告與雲端 Excel）');
 }
 
+// ============================================================================
+// 🧪 緩衝液動態設定 + BIO-RAD 試劑配製 + 4×5 乾浴機自動計時器
+// ============================================================================
+let SELECTED_TUBE_ID = null;
+let DRYBATH_TICK_INTERVAL = null;
+
+function renderProdBufferConfigHtml(nb) {
+  const b = getProdBufCfg(nb);
+  const presets = [
+    { label: '100 mM 磷酸鈉 pH 7.0', conc: '100', name: 'Sodium phosphate', ph: '7.0' },
+    { label: '100 mM 磷酸鈉 pH 6.0', conc: '100', name: 'Sodium phosphate', ph: '6.0' },
+    { label: '50 mM 磷酸鈉 pH 7.0',  conc: '50',  name: 'Sodium phosphate', ph: '7.0' },
+    { label: '50 mM 磷酸鈉 pH 6.0',  conc: '50',  name: 'Sodium phosphate', ph: '6.0' }
+  ];
+  const presetBtns = presets.map(p => {
+    const active = String(b.conc) === p.conc && String(b.name) === p.name && String(b.ph) === p.ph;
+    return `<button type="button" class="btn btn-xs ${active ? 'btn-teal' : 'btn-outline'}" onclick="applyProdBufPreset('${p.conc}','${p.name}','${p.ph}')">${p.label}</button>`;
+  }).join('');
+
+  return `
+    <div class="buf-config-bar no-print">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <strong style="font-size:12.5px;color:var(--primary);">🧪 實驗緩衝液設定（自動連動下方收菌與 BIO-RAD 步驟）</strong>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">${presetBtns}</div>
+      </div>
+      <div style="display:grid;grid-template-columns:110px 1fr 100px;gap:8px;">
+        <div>
+          <label style="display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:2px;">濃度 (mM)</label>
+          <input class="input input-sm" type="number" inputmode="decimal" step="any" value="${esc(b.conc)}" placeholder="100" oninput="updateProdBufField('conc', this.value)" />
+        </div>
+        <div>
+          <label style="display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:2px;">緩衝液名稱（可自訂）</label>
+          <input class="input input-sm" list="prod-buf-name-list" value="${esc(b.name)}" placeholder="Sodium phosphate" oninput="updateProdBufField('name', this.value)" />
+          <datalist id="prod-buf-name-list">
+            <option value="Sodium phosphate"></option>
+            <option value="Potassium phosphate"></option>
+            <option value="Tris-HCl"></option>
+            <option value="PBS"></option>
+          </datalist>
+        </div>
+        <div>
+          <label style="display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:2px;">pH 值</label>
+          <input class="input input-sm" type="number" inputmode="decimal" step="0.1" value="${esc(b.ph)}" placeholder="7.0" oninput="updateProdBufField('ph', this.value)" />
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function applyProdBufPreset(conc, name, ph) {
+  const nb = getActiveNb();
+  nb.bufCfg = { conc, name, ph };
+  persistLocal(true);
+  renderAll();
+}
+
+function updateProdBufField(key, val) {
+  const nb = getActiveNb();
+  const b = getProdBufCfg(nb);
+  b[key] = val;
+  persistLocal(true);
+  // Update SOP step text & badge live without losing input focus
+  const label = formatProdBufferLabel(nb);
+  const badge = document.getElementById('sop-buf-badge');
+  if (badge) badge.textContent = '🧪 ' + label;
+  const steps = getProductionSopSteps(nb);
+  const sopTexts = document.querySelectorAll('#sop-section-card .sop-text');
+  steps.forEach((s, idx) => {
+    if (sopTexts[idx]) sopTexts[idx].textContent = s.text;
+  });
+}
+
+function ensureDryBathState(nb) {
+  if (!nb.dryBath || typeof nb.dryBath !== 'object') {
+    nb.dryBath = { extraMode: 'none', durationSec: 300, tubes: null, slots: Array(20).fill(null) };
+  }
+  if (!Array.isArray(nb.dryBath.slots) || nb.dryBath.slots.length !== 20) {
+    const old = Array.isArray(nb.dryBath.slots) ? nb.dryBath.slots : [];
+    nb.dryBath.slots = Array.from({ length: 20 }, (_, i) => old[i] || null);
+  }
+  if (!nb.dryBath.extraMode) nb.dryBath.extraMode = 'none';
+  if (!nb.dryBath.durationSec) nb.dryBath.durationSec = 300;
+  if (!Array.isArray(nb.dryBath.tubes)) {
+    nb.dryBath.tubes = [{ id: 'tube_blank', label: '0點 (Blank)', isBlank: true, status: 'rack', slotIdx: null, startedAt: null, alerted: false }];
+    syncDryBathTubesFromUpper(nb, true);
+  }
+  return nb.dryBath;
+}
+
+function getUpperSampleNamesForDryBath(nb) {
+  const names = [];
+  const seen = new Set();
+  const brRows = (nb.biorad && Array.isArray(nb.biorad.rows)) ? nb.biorad.rows : [];
+  if (brRows.length) {
+    brRows.forEach((r, idx) => {
+      const n = String(r.name || '').trim() || `樣本 #${idx + 1}`;
+      if (!seen.has(n)) { seen.add(n); names.push(n); }
+    });
+  } else {
+    (nb.strains || []).forEach((s, idx) => {
+      const n = String(s.name || '').trim() || `菌株 #${idx + 1}`;
+      if (!seen.has(n)) { seen.add(n); names.push(n); }
+    });
+  }
+  return names;
+}
+
+function syncDryBathTubesFromUpper(nb, silent = false) {
+  const db = ensureDryBathState(nb);
+  const upperNames = getUpperSampleNamesForDryBath(nb);
+  let added = 0;
+
+  // Ensure Blank tube always exists
+  if (!db.tubes.some(t => t.isBlank)) {
+    db.tubes.unshift({ id: 'tube_blank', label: '0點 (Blank)', isBlank: true, status: 'rack', slotIdx: null, startedAt: null, alerted: false });
+  }
+
+  upperNames.forEach((name, idx) => {
+    const exists = db.tubes.some(t => !t.isBlank && t.label === name);
+    if (!exists) {
+      db.tubes.push({
+        id: 'tube_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
+        label: name,
+        isBlank: false,
+        status: 'rack',
+        slotIdx: null,
+        startedAt: null,
+        alerted: false
+      });
+      added++;
+    }
+  });
+
+  if (!silent) {
+    persistLocal(true);
+    refreshDryBathSection();
+    showToast(added > 0 ? `已從上方表格同步新增 ${added} 管樣本` : '上方樣本皆已存在於樣本架中');
+  }
+}
+
+function setDryBathExtraMode(mode) {
+  const nb = getActiveNb();
+  ensureDryBathState(nb).extraMode = mode;
+  persistLocal(true);
+  refreshDryBathSection();
+}
+
+function addManualDryBathTube() {
+  const nb = getActiveNb();
+  const db = ensureDryBathState(nb);
+  const inp = document.getElementById('db-new-tube-name');
+  const raw = inp ? inp.value.trim() : '';
+  const sampleCount = db.tubes.filter(t => !t.isBlank).length;
+  const label = raw || `樣本 #${sampleCount + 1}`;
+  db.tubes.push({
+    id: 'tube_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    label,
+    isBlank: false,
+    status: 'rack',
+    slotIdx: null,
+    startedAt: null,
+    alerted: false
+  });
+  if (inp) inp.value = '';
+  persistLocal(true);
+  refreshDryBathSection();
+}
+
+function removeDryBathTube(tubeId) {
+  const nb = getActiveNb();
+  const db = ensureDryBathState(nb);
+  const idx = db.tubes.findIndex(t => t.id === tubeId);
+  if (idx === -1) return;
+  const t = db.tubes[idx];
+  if (t.isBlank) {
+    showToast('0點 (Blank) 為 BIO-RAD 必備歸零管，無法刪除');
+    return;
+  }
+  if (t.slotIdx !== null && db.slots[t.slotIdx] === t.id) {
+    db.slots[t.slotIdx] = null;
+  }
+  db.tubes.splice(idx, 1);
+  if (SELECTED_TUBE_ID === tubeId) SELECTED_TUBE_ID = null;
+  persistLocal(true);
+  refreshDryBathSection();
+}
+
+function resetAllDryBathTubes() {
+  const nb = getActiveNb();
+  const db = ensureDryBathState(nb);
+  db.slots = Array(20).fill(null);
+  db.tubes.forEach(t => {
+    t.status = 'rack';
+    t.slotIdx = null;
+    t.startedAt = null;
+    t.alerted = false;
+  });
+  SELECTED_TUBE_ID = null;
+  persistLocal(true);
+  refreshDryBathSection();
+  showToast('已將全部樣本管放回樣本架並歸零計時');
+}
+
+function selectTubeForPlacement(tubeId) {
+  const nb = getActiveNb();
+  const db = ensureDryBathState(nb);
+  const t = db.tubes.find(x => x.id === tubeId);
+  if (!t || t.status === 'heating') return;
+  SELECTED_TUBE_ID = (SELECTED_TUBE_ID === tubeId) ? null : tubeId;
+  refreshDryBathSection();
+}
+
+function placeTubeInWell(tubeId, wellIdx) {
+  const nb = getActiveNb();
+  const db = ensureDryBathState(nb);
+  if (wellIdx < 0 || wellIdx >= 20) return;
+  if (db.slots[wellIdx]) {
+    showToast('此孔位已有樣本，請改放其他空孔！');
+    return;
+  }
+  const t = db.tubes.find(x => x.id === tubeId);
+  if (!t) return;
+  // Remove from previous slot if moving within dry bath
+  if (t.slotIdx !== null && db.slots[t.slotIdx] === t.id) {
+    db.slots[t.slotIdx] = null;
+  }
+  t.status = 'heating';
+  t.slotIdx = wellIdx;
+  t.startedAt = Date.now();
+  t.alerted = false;
+  db.slots[wellIdx] = t.id;
+  SELECTED_TUBE_ID = null;
+  persistLocal(true);
+  refreshDryBathSection();
+  showToast(`🔥 已放入孔位 ${getWellCoord(wellIdx)}：「${t.label}」開始倒數 5 分鐘！`);
+}
+
+function onWellClick(wellIdx) {
+  const nb = getActiveNb();
+  const db = ensureDryBathState(nb);
+  const occupantId = db.slots[wellIdx];
+
+  if (!occupantId) {
+    if (SELECTED_TUBE_ID) {
+      placeTubeInWell(SELECTED_TUBE_ID, wellIdx);
+    } else {
+      showToast('請先點選或往上拖曳下方的樣本管放入此孔位');
+    }
+    return;
+  }
+
+  const t = db.tubes.find(x => x.id === occupantId);
+  if (!t) {
+    db.slots[wellIdx] = null;
+    refreshDryBathSection();
+    return;
+  }
+
+  const remain = getTubeRemainSec(t, db.durationSec);
+  if (remain <= 0) {
+    // Ready -> take out and mark done
+    db.slots[wellIdx] = null;
+    t.slotIdx = null;
+    t.status = 'done';
+    t.startedAt = null;
+    t.alerted = false;
+    persistLocal(true);
+    refreshDryBathSection();
+    showToast(`✓ 已取出「${t.label}」進行 OD 測量並標記完成！`);
+  } else {
+    if (confirm(`「${t.label}」還在倒數中（剩餘 ${fmtMMSS(remain)}），確定要提前取出放回架上嗎？`)) {
+      db.slots[wellIdx] = null;
+      t.slotIdx = null;
+      t.status = 'rack';
+      t.startedAt = null;
+      t.alerted = false;
+      persistLocal(true);
+      refreshDryBathSection();
+    }
+  }
+}
+
+function getWellCoord(idx) {
+  const row = ['A', 'B', 'C', 'D'][Math.floor(idx / 5)] || 'A';
+  const col = (idx % 5) + 1;
+  return row + col;
+}
+
+function getTubeRemainSec(tube, durationSec = 300) {
+  if (!tube || tube.status !== 'heating' || !tube.startedAt) return durationSec;
+  const elapsed = Math.floor((Date.now() - tube.startedAt) / 1000);
+  return Math.max(0, durationSec - elapsed);
+}
+
+function fmtMMSS(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function playDryBathBeep() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    [0, 0.22, 0.44].forEach(delay => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.18, ctx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + delay);
+      osc.stop(ctx.currentTime + delay + 0.19);
+    });
+  } catch (e) {}
+}
+
+// Drag & Drop (Desktop Mouse + Mobile Touch) for Sample Tubes -> 4x5 Dry Bath
+let DRAGGING_TUBE_ID = null;
+
+function onTubeDragStart(ev, tubeId) {
+  DRAGGING_TUBE_ID = tubeId;
+  ev.dataTransfer.effectAllowed = 'move';
+  ev.dataTransfer.setData('text/plain', tubeId);
+}
+function onWellDragOver(ev, wellIdx) {
+  ev.preventDefault();
+  ev.dataTransfer.dropEffect = 'move';
+  if (ev.currentTarget) ev.currentTarget.classList.add('drag-over');
+}
+function onWellDragLeave(ev) {
+  if (ev.currentTarget) ev.currentTarget.classList.remove('drag-over');
+}
+function onWellDrop(ev, wellIdx) {
+  ev.preventDefault();
+  if (ev.currentTarget) ev.currentTarget.classList.remove('drag-over');
+  const tid = DRAGGING_TUBE_ID || ev.dataTransfer.getData('text/plain');
+  DRAGGING_TUBE_ID = null;
+  if (tid) placeTubeInWell(tid, wellIdx);
+}
+
+function onTubeTouchStart(ev, tubeId, label) {
+  if (ev.target && ev.target.closest('button')) return;
+  const startTouch = ev.touches[0];
+  let moved = false;
+  let ghost = null;
+  let lastWellEl = null;
+
+  const onMove = (mEv) => {
+    const touch = mEv.touches[0];
+    const dist = Math.hypot(touch.clientX - startTouch.clientX, touch.clientY - startTouch.clientY);
+    if (!moved && dist > 10) {
+      moved = true;
+      ghost = document.createElement('div');
+      ghost.className = 'touch-drag-ghost';
+      ghost.textContent = '🧪 ' + label;
+      document.body.appendChild(ghost);
+    }
+    if (!moved) return;
+    mEv.preventDefault();
+    ghost.style.left = touch.clientX + 'px';
+    ghost.style.top = touch.clientY + 'px';
+
+    if (lastWellEl) lastWellEl.classList.remove('drag-over');
+    const el = document.elementFromPoint(touch.clientX, touch.clientY);
+    const well = el ? el.closest('.drybath-well') : null;
+    if (well) {
+      well.classList.add('drag-over');
+      lastWellEl = well;
+    } else {
+      lastWellEl = null;
+    }
+  };
+
+  const onEnd = () => {
+    document.removeEventListener('touchmove', onMove);
+    document.removeEventListener('touchend', onEnd);
+    document.removeEventListener('touchcancel', onEnd);
+    if (ghost) ghost.remove();
+    if (lastWellEl) {
+      lastWellEl.classList.remove('drag-over');
+      const wIdx = parseInt(lastWellEl.dataset.wellIdx, 10);
+      if (!isNaN(wIdx)) placeTubeInWell(tubeId, wIdx);
+    }
+  };
+
+  document.addEventListener('touchmove', onMove, { passive: false });
+  document.addEventListener('touchend', onEnd);
+  document.addEventListener('touchcancel', onEnd);
+}
+
+function renderBioRadDryBathHtml(nb) {
+  const db = ensureDryBathState(nb);
+  const bw = nb.bioWave || '595';
+  const totalTubes = db.tubes.length;
+  const sampleCount = db.tubes.filter(t => !t.isBlank).length;
+  const blankCount = totalTubes - sampleCount;
+
+  // Reagent volume math (1.5 mL per tube, 5x dilution => 1 part BIO-RAD + 4 parts MQ)
+  let effTubes = totalTubes;
+  let totalMl = totalTubes * 1.5;
+  let extraHint = '剛好配製（無額外損耗）';
+  if (db.extraMode === 'plus1') {
+    effTubes = totalTubes + 1;
+    totalMl = effTubes * 1.5;
+    extraHint = `含＋1 管餘量（以 ${effTubes} 管計）`;
+  } else if (db.extraMode === 'plus10') {
+    totalMl = totalTubes * 1.5 * 1.1;
+    extraHint = '含＋10% 移液損耗餘量';
+  }
+  const bioradMl = totalMl / 5;
+  const mqMl = totalMl - bioradMl;
+
+  // 4x5 Dry Bath 20 wells
+  const wellsHtml = db.slots.map((tid, idx) => {
+    const coord = getWellCoord(idx);
+    const t = tid ? db.tubes.find(x => x.id === tid) : null;
+    if (!t) {
+      const canPlaceCls = SELECTED_TUBE_ID ? 'can-place' : '';
+      return `
+        <div class="drybath-well ${canPlaceCls}" data-well-idx="${idx}"
+             onclick="onWellClick(${idx})"
+             ondragover="onWellDragOver(event, ${idx})"
+             ondragleave="onWellDragLeave(event)"
+             ondrop="onWellDrop(event, ${idx})">
+          <span class="well-coord">${coord}</span>
+          <span style="font-size:10px;color:#64748b;">${SELECTED_TUBE_ID ? '點此放入' : '空孔'}</span>
+        </div>`;
+    }
+    const remain = getTubeRemainSec(t, db.durationSec);
+    const isReady = remain <= 0;
+    return `
+      <div class="drybath-well occupied ${t.isBlank ? 'is-blank' : ''} ${isReady ? 'ready' : ''}" data-well-idx="${idx}" id="db-well-${idx}"
+           onclick="onWellClick(${idx})"
+           title="${isReady ? '時間到！點擊取出並標記已測完' : '倒數中，點擊可提前取出'}">
+        <span class="well-coord">${coord}</span>
+        <div class="well-name">${esc(t.label)}</div>
+        <div class="well-time" id="db-well-time-${idx}">${isReady ? '⏰ 取出測OD!' : fmtMMSS(remain)}</div>
+      </div>`;
+  }).join('');
+
+  // Sample Tube Rack (show tubes not currently in dry bath, plus status badges)
+  const rackTubes = db.tubes.filter(t => t.status !== 'heating');
+  const rackHtml = rackTubes.map(t => {
+    const isSel = SELECTED_TUBE_ID === t.id;
+    const isDone = t.status === 'done';
+    return `
+      <div class="tube-chip ${t.isBlank ? 'is-blank' : ''} ${isSel ? 'selected' : ''} ${isDone ? 'done' : ''}"
+           draggable="true"
+           ondragstart="onTubeDragStart(event, '${t.id}')"
+           ontouchstart="onTubeTouchStart(event, '${t.id}', '${esc(t.label)}')"
+           onclick="selectTubeForPlacement('${t.id}')">
+        <span class="tube-icon"><span class="tube-cap"></span><span class="tube-body"></span></span>
+        <div style="display:flex;flex-direction:column;line-height:1.25;">
+          <span style="font-size:12.5px;font-weight:800;color:var(--text);">${esc(t.label)}</span>
+          <span style="font-size:10px;font-weight:700;color:${isDone ? 'var(--ok)' : (isSel ? 'var(--teal)' : 'var(--muted)')};">
+            ${isDone ? '✓ 已測完（可重拉）' : (isSel ? '👆 點上方空孔放入' : '⬆️ 拖曳或點擊放入')}
+          </span>
+        </div>
+        ${!t.isBlank ? `<button type="button" class="btn btn-danger btn-xs" style="padding:2px 6px;" onclick="event.stopPropagation(); removeDryBathTube('${t.id}')">✕</button>` : ''}
+      </div>`;
+  }).join('');
+
+  return `
+    <div id="biorad-drybath-container" class="biorad-interactive-box no-print">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <div>
+          <strong style="font-size:14px;color:var(--primary);">🔥 BIO-RAD 試劑配製 ＋ 4×5 乾浴機互動計時器（30°C · 5 min）</strong>
+          <div style="font-size:11.5px;color:var(--muted);">已自動計入 <strong>0點 (Blank) ${blankCount} 管 ＋ 樣本 ${sampleCount} 管 ＝ 共 ${totalTubes} 管</strong>（每管 1.5 mL 稀釋後試劑 ＋ 30 µL 樣品）</div>
+        </div>
+        <div class="mode-pills">
+          <button type="button" class="mode-pill ${db.extraMode==='none'?'active':''}" onclick="setDryBathExtraMode('none')">剛好</button>
+          <button type="button" class="mode-pill ${db.extraMode==='plus1'?'active':''}" onclick="setDryBathExtraMode('plus1')">＋1 管餘量</button>
+          <button type="button" class="mode-pill ${db.extraMode==='plus10'?'active':''}" onclick="setDryBathExtraMode('plus10')">＋10% 損耗</button>
+        </div>
+      </div>
+
+      <!-- Dynamic BIO-RAD Reagent Prep Result -->
+      <div class="reagent-stat-grid">
+        <div class="reagent-stat">
+          <div class="rs-lbl">總需配製 1X 試劑（${extraHint}）</div>
+          <div class="rs-val">${totalMl.toFixed(2)} mL</div>
+        </div>
+        <div class="reagent-stat teal">
+          <div class="rs-lbl">BIO-RAD 原液（5 倍稀釋 · 1/5）</div>
+          <div class="rs-val">${bioradMl.toFixed(2)} mL</div>
+        </div>
+        <div class="reagent-stat">
+          <div class="rs-lbl">MQ 水（4/5）</div>
+          <div class="rs-val">${mqMl.toFixed(2)} mL</div>
+        </div>
+      </div>
+
+      <!-- 4x5 Dry Bath Machine -->
+      <div class="drybath-machine">
+        <div class="drybath-top-display">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="drybath-led">30.0°C · 05:00</span>
+            <span style="font-size:12px;font-weight:700;color:#cbd5e1;">4×5 乾浴機孔盤（20 孔 · 各孔獨立倒數）</span>
+          </div>
+          <span style="font-size:11px;color:#94a3b8;">放入立即倒數｜時間到紅閃提示測 OD<sub>${esc(bw)}</sub></span>
+        </div>
+        <div class="drybath-grid">${wellsHtml}</div>
+      </div>
+
+      <!-- Sample Tube Rack Below -->
+      <div class="tube-rack-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <strong style="font-size:13px;color:var(--primary);">🧪 待測樣本 Tube 架（往上拉進乾浴機，或點一下管子再點空孔）</strong>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-teal btn-xs" onclick="syncDryBathTubesFromUpper(getActiveNb(), false)">🔄 同步上方樣本</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="resetAllDryBathTubes()">↺ 全部放回架上</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+          <input id="db-new-tube-name" class="input input-sm" style="max-width:220px;" placeholder="手動輸入樣本名稱 (如 #1 SU)" onkeydown="if(event.key==='Enter') addManualDryBathTube()" />
+          <button type="button" class="btn btn-primary btn-xs" onclick="addManualDryBathTube()">＋ 手動新增 Tube</button>
+        </div>
+        <div class="tube-rack-grid">
+          ${rackHtml || '<div style="font-size:12px;color:var(--muted);padding:6px;">全部樣本管目前都在乾浴機內反應中！</div>'}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function refreshDryBathSection() {
+  const nb = getActiveNb();
+  if (!nb || nb.type !== 'production') return;
+  const container = document.getElementById('biorad-drybath-container');
+  if (container) {
+    container.outerHTML = renderBioRadDryBathHtml(nb);
+  }
+  updateDryBathLiveTick();
+}
+
+function updateDryBathLiveTick() {
+  const nb = getActiveNb();
+  if (!nb || nb.type !== 'production' || !nb.dryBath) return;
+  const db = nb.dryBath;
+  const bw = nb.bioWave || '595';
+  let heatingCount = 0;
+  let readyCount = 0;
+  let minRemain = Infinity;
+
+  (db.slots || []).forEach((tid, idx) => {
+    if (!tid) return;
+    const t = (db.tubes || []).find(x => x.id === tid);
+    if (!t || t.status !== 'heating') return;
+    const remain = getTubeRemainSec(t, db.durationSec);
+    const wellEl = document.getElementById(`db-well-${idx}`);
+    const timeEl = document.getElementById(`db-well-time-${idx}`);
+    if (remain <= 0) {
+      readyCount++;
+      if (wellEl) wellEl.classList.add('ready');
+      if (timeEl) timeEl.textContent = '⏰ 取出測OD!';
+      if (!t.alerted) {
+        t.alerted = true;
+        persistLocal(false);
+        playDryBathBeep();
+        showToast(`⏰ 乾浴時間到！孔位 ${getWellCoord(idx)}「${t.label}」請拿出來測 OD${bw}！`);
+      }
+    } else {
+      heatingCount++;
+      if (remain < minRemain) minRemain = remain;
+      if (timeEl) timeEl.textContent = fmtMMSS(remain);
+    }
+  });
+
+  // Update summary badge on collapsed/expanded SOP header
+  const sumEl = document.getElementById('sop-drybath-summary-badge');
+  if (sumEl) {
+    if (readyCount > 0) {
+      sumEl.className = 'tag tag-danger';
+      sumEl.textContent = `⏰ 乾浴 ${readyCount} 管時間到！`;
+    } else if (heatingCount > 0) {
+      sumEl.className = 'tag tag-warn';
+      sumEl.textContent = `🔥 乾浴中 ${heatingCount} 管 (最快 ${fmtMMSS(minRemain)})`;
+    } else {
+      sumEl.className = '';
+      sumEl.textContent = '';
+    }
+  }
+}
+
+function startDryBathTicker() {
+  if (DRYBATH_TICK_INTERVAL) clearInterval(DRYBATH_TICK_INTERVAL);
+  DRYBATH_TICK_INTERVAL = setInterval(updateDryBathLiveTick, 1000);
+}
+
 // Init
 loadState();
 updateCloudUI();
 renderAll();
+startDryBathTicker();
 restoreGoogleSessionOnLoad();
 </script>
 </body>
