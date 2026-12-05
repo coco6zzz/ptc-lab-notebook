@@ -2541,9 +2541,9 @@ function renderProduction(nb) {
       </div>
     </section>
 
-    <!-- 2. 標準流程 ＋ BIO-RAD 試劑配製 ＋ 4×5 乾浴機（先乾浴測完再往下填 OD595） -->
+    <!-- 2. 大腸桿菌收菌、破菌與定量標準流程（獨立卡片，與乾浴機完全拆分） -->
     ${renderSopSection(
-      '📋 2. 大腸桿菌收菌、破菌與定量標準流程（含 4×5 乾浴機）',
+      '📋 2. 大腸桿菌收菌、破菌與定量標準流程',
       getProductionSopSteps(nb),
       nb.checks,
       {
@@ -2551,20 +2551,22 @@ function renderProduction(nb) {
         cardKey: 'sop',
         defaultOpen: false,
         isOpen: !!nb.sopOpen,
-        openBtnLabel: '展開流程與乾浴機 ▼',
+        openBtnLabel: '展開流程 ▼',
         closeBtnLabel: '收合流程 ▲',
-        headerExtraHtml: `<span class="tag tag-ok" id="sop-buf-badge">🧪 ${esc(formatProdBufferLabel(nb))}</span><span id="sop-drybath-summary-badge"></span>`,
-        topExtraHtml: renderProdBufferConfigHtml(nb),
-        bottomExtraHtml: renderBioRadDryBathHtml(nb)
+        headerExtraHtml: `<span class="tag tag-ok" id="sop-buf-badge">🧪 ${esc(formatProdBufferLabel(nb))}</span>`,
+        topExtraHtml: renderProdBufferConfigHtml(nb)
       }
     )}
 
-    <!-- 3. BIO-RAD 蛋白質定量與 SDS-PAGE Loading 計算表（移至乾浴機之後） -->
+    <!-- 3. BIO-RAD 試劑配製 ＋ 乾浴機互動計時器（獨立可伸縮卡片） -->
+    ${renderBioRadDryBathHtml(nb)}
+
+    <!-- 4. BIO-RAD 蛋白質定量與 SDS-PAGE Loading 計算表（移至乾浴機之後） -->
     <section class="card">
       <div class="card-header collapsible-header ${openBioRad ? '' : 'collapsed'}" onclick="toggleCardSection('pr_biorad', true)">
         <div class="card-title">
           <span class="card-chevron">${openBioRad ? '▼' : '▶'}</span>
-          <span class="card-title-text">📊 3. BIO-RAD 蛋白質定量與 SDS-PAGE Loading 計算表</span>
+          <span class="card-title-text">📊 4. BIO-RAD 蛋白質定量與 SDS-PAGE Loading 計算表</span>
           <span class="tag tag-info">${(br.rows || []).length} 樣品</span>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;" class="no-print" onclick="event.stopPropagation()">
@@ -2599,7 +2601,7 @@ function renderProduction(nb) {
       <div class="card-header collapsible-header ${openSds ? '' : 'collapsed'}" onclick="toggleCardSection('pr_sds', true)">
         <div class="card-title">
           <span class="card-chevron">${openSds ? '▼' : '▶'}</span>
-          <span class="card-title-text">🧪 4. SDS-PAGE 電泳配置與膠圖預覽</span>
+          <span class="card-title-text">🧪 5. SDS-PAGE 電泳配置與膠圖預覽</span>
           <span class="tag tag-info">${gels.length} 片膠 · ${(activeGel.lanes || []).length} Lanes</span>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;" class="no-print" onclick="event.stopPropagation()">
@@ -4444,40 +4446,72 @@ function updateDryBathLedText() {
   if (tagEl) tagEl.textContent = `${tempTxt} · ${db.durationMin || 5}分 · ${db.rows}×${db.cols} (${db.rows * db.cols}孔)`;
 }
 
+function normDryBathKey(name) {
+  return String(name || '').toLowerCase().replace(/\s*\(su\)\s*$/i, '').replace(/[\s()（）\-_]/g, '');
+}
+
 function getUpperSampleNamesForDryBath(nb) {
   const names = [];
-  const seen = new Set();
+  const seenKeys = new Set();
+
+  // 優先讀取上方「1. 多菌株收菌稀釋表」(nb.strains)
+  (nb.strains || []).forEach((s, idx) => {
+    const raw = String(s.name || '').trim() || `菌株 #${idx + 1}`;
+    const label = /\(su\)|\bsu\b/i.test(raw) ? raw : `${raw} (SU)`;
+    const key = normDryBathKey(label);
+    if (key && !seenKeys.has(key)) {
+      seenKeys.add(key);
+      names.push(label);
+    }
+  });
+
+  // 再補上「4. BIO-RAD 定量表」裡額外新增的樣品（不重複）
   const brRows = (nb.biorad && Array.isArray(nb.biorad.rows)) ? nb.biorad.rows : [];
-  if (brRows.length) {
-    brRows.forEach((r, idx) => {
-      const n = String(r.name || '').trim() || `樣本 #${idx + 1}`;
-      if (!seen.has(n)) { seen.add(n); names.push(n); }
-    });
-  } else {
-    (nb.strains || []).forEach((s, idx) => {
-      const n = String(s.name || '').trim() || `菌株 #${idx + 1}`;
-      if (!seen.has(n)) { seen.add(n); names.push(n); }
-    });
-  }
+  brRows.forEach((r, idx) => {
+    const raw = String(r.name || '').trim() || `樣本 #${idx + 1}`;
+    const key = normDryBathKey(raw);
+    if (key && !seenKeys.has(key)) {
+      seenKeys.add(key);
+      names.push(raw);
+    }
+  });
+
   return names;
 }
 
 function syncDryBathTubesFromUpper(nb, silent = false) {
+  if (!nb) return;
   const db = ensureDryBathState(nb);
   const upperNames = getUpperSampleNamesForDryBath(nb);
+  const upperKeySet = new Set(upperNames.map(normDryBathKey));
   let added = 0;
+  let removed = 0;
 
   if (!db.tubes.some(t => t.isBlank)) {
     db.tubes.unshift({ id: 'tube_blank', label: '0點 (Blank)', isBlank: true, status: 'rack', slotIdx: null, startedAt: null, alerted: false });
   }
 
+  // 若上方表格有刪掉某些菌株，同步移除架上對應的舊自動同步管（保留手動新增與正在加熱中的管子）
+  if (!silent && upperNames.length > 0) {
+    db.tubes = db.tubes.filter(t => {
+      if (t.isBlank || t.isManual || t.status === 'heating') return true;
+      const keep = upperKeySet.has(normDryBathKey(t.label));
+      if (!keep) removed++;
+      return keep;
+    });
+  }
+
   upperNames.forEach((name, idx) => {
-    const exists = db.tubes.some(t => !t.isBlank && t.label === name);
-    if (!exists) {
+    const key = normDryBathKey(name);
+    const existing = db.tubes.find(t => !t.isBlank && (t.label === name || normDryBathKey(t.label) === key));
+    if (existing) {
+      if (existing.label !== name && !existing.isManual) existing.label = name;
+    } else {
       db.tubes.push({
         id: 'tube_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
         label: name,
         isBlank: false,
+        isManual: false,
         status: 'rack',
         slotIdx: null,
         startedAt: null,
@@ -4490,7 +4524,16 @@ function syncDryBathTubesFromUpper(nb, silent = false) {
   if (!silent) {
     persistLocal(true);
     refreshDryBathSection();
-    showToast(added > 0 ? `已從上方表格同步新增 ${added} 管樣本` : '上方樣本皆已存在於樣本架中');
+    if (!upperNames.length) {
+      showToast('上方表格尚未填寫任何菌株，請先在「1. 收菌稀釋表」新增菌株');
+    } else if (added > 0 || removed > 0) {
+      const parts = [];
+      if (added > 0) parts.push(`新增 ${added} 管`);
+      if (removed > 0) parts.push(`移除 ${removed} 管`);
+      showToast(`✓ 已同步上方樣本：${parts.join('、')}（共 ${upperNames.length} 管樣本）`);
+    } else {
+      showToast(`✓ 已與上方 ${upperNames.length} 管樣本完全同步（無需增減）`);
+    }
   }
 }
 
@@ -4512,6 +4555,7 @@ function addManualDryBathTube() {
     id: 'tube_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
     label,
     isBlank: false,
+    isManual: true,
     status: 'rack',
     slotIdx: null,
     startedAt: null,
@@ -4826,12 +4870,12 @@ function renderBioRadDryBathHtml(nb) {
   }).join('');
 
   return `
-    <div id="biorad-drybath-container" class="biorad-interactive-box no-print">
-      <!-- Collapsible Dry Bath Header -->
-      <div class="card-header collapsible-header ${isOpen ? '' : 'collapsed'}" style="margin-bottom:${isOpen ? '10px' : '0'};padding-bottom:${isOpen ? '10px' : '0'};border-bottom:${isOpen ? '1px solid #bfdbfe' : 'none'};" onclick="toggleDryBathCollapse()">
-        <div class="card-title" style="font-size:14.5px;">
+    <section id="biorad-drybath-container" class="card no-print" style="border-color:#93c5fd;background:linear-gradient(180deg,#ffffff,#f8fbff);">
+      <!-- Collapsible Independent Dry Bath Card Header -->
+      <div class="card-header collapsible-header ${isOpen ? '' : 'collapsed'}" onclick="toggleDryBathCollapse()">
+        <div class="card-title">
           <span class="card-chevron">${isOpen ? '▼' : '▶'}</span>
-          <span class="card-title-text">🔥 BIO-RAD 試劑配製 ＋ 乾浴機互動計時器</span>
+          <span class="card-title-text">🔥 3. BIO-RAD 試劑配製 ＋ 乾浴機互動計時器</span>
           <span class="tag tag-info" id="db-header-param-tag">${esc(tempTxt)} · ${esc(db.durationMin)}分 · ${db.rows}×${db.cols} (${totalSlots}孔)</span>
           <span id="db-inner-summary-badge"></span>
         </div>
@@ -4917,7 +4961,7 @@ function renderBioRadDryBathHtml(nb) {
           </div>
         </div>
       </div>
-    </div>
+    </section>
   `;
 }
 
