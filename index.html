@@ -2905,6 +2905,7 @@ function makeEmptySdsGel(name = '膠片 1', gelPct = '12', includeBsa = true) {
     id: 'gel_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
     name,
     gelPct,
+    totalLanes: Math.max(10, lanes.length),
     lanes,
     gelAnnot: {}
   };
@@ -2998,6 +2999,7 @@ function buildGelFromSampleItems(name, sampleItems, nb, gelPct = '12') {
     id: 'gel_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
     name,
     gelPct,
+    totalLanes: Math.max(10, lanes.length),
     lanes,
     gelAnnot: {}
   };
@@ -3363,6 +3365,34 @@ function batchFillExpectedKda() {
   showToast(`已填入 ${val} kDa 至本片膠 ${count} 個樣品 Lane（已自動略過 Marker 與 BSA）`);
 }
 
+function getGelTotalLanes(gel) {
+  const laneCnt = (gel && Array.isArray(gel.lanes)) ? gel.lanes.length : 0;
+  const raw = gel && parseInt(gel.totalLanes, 10);
+  if (!isNaN(raw) && raw >= 1) return Math.min(20, raw);
+  return Math.min(20, Math.max(10, laneCnt));
+}
+
+function setSdsGelTotalLanes(val) {
+  const nb = getActiveNb();
+  const gel = getActiveGel(nb);
+  if (!gel) return;
+  const n = Math.min(20, Math.max(1, parseInt(val, 10) || 10));
+  gel.totalLanes = n;
+  persistLocal(true);
+  updateSdsGelSim();
+}
+
+function stepSdsGelTotalLanes(delta) {
+  const nb = getActiveNb();
+  const gel = getActiveGel(nb);
+  if (!gel) return;
+  const cur = getGelTotalLanes(gel);
+  const next = Math.min(20, Math.max(1, cur + delta));
+  gel.totalLanes = next;
+  persistLocal(true);
+  updateSdsGelSim();
+}
+
 function setSdsGelPct(pct) {
   const nb = getActiveNb();
   const gel = getActiveGel(nb);
@@ -3388,6 +3418,7 @@ function renderSdsGelSimHtml(nb, gelOverride = null) {
   const lanes = (gel && gel.lanes) || [];
   const pct = (gel && gel.gelPct) || '12';
   const gelName = (gel && gel.name) ? `（${gel.name}）` : '';
+  const totalLanes = getGelTotalLanes(gel);
   const gelRanges = {
     '8':  { hi: 2.40, lo: 1.30, hint: '適合高分子量 (>80 kDa)' },
     '10': { hi: 2.34, lo: 1.12, hint: '通用標準 (30–100 kDa)' },
@@ -3405,10 +3436,18 @@ function renderSdsGelSimHtml(nb, gelOverride = null) {
   };
 
   const pctButtons = ['8', '10', '12', '15'].map(p =>
-    `<button class="mode-pill ${pct === p ? 'active' : ''}" onclick="setSdsGelPct('${p}')">${p}% 膠</button>`
+    `<button type="button" class="mode-pill ${pct === p ? 'active' : ''}" onclick="setSdsGelPct('${p}')">${p}% 膠</button>`
   ).join('');
 
-  if (!lanes.length) {
+  const laneCountControl = gelOverride ? '' : `
+    <div style="display:inline-flex;align-items:center;gap:4px;background:#eff6ff;padding:3px 7px;border-radius:9px;border:1px solid #bfdbfe;">
+      <span style="font-size:11.5px;font-weight:700;color:var(--primary);">膠圖 Lane 數</span>
+      <button type="button" class="btn btn-outline btn-xs" style="padding:2px 7px;font-weight:900;" onclick="stepSdsGelTotalLanes(-1)" title="減少 1 欄">−</button>
+      <input type="number" inputmode="numeric" min="1" max="20" class="input input-sm" style="width:46px;text-align:center;font-weight:800;padding:3px 4px;background:#fff;" value="${totalLanes}" onchange="setSdsGelTotalLanes(this.value)" title="可自行輸入 1–20 欄（預設 10）" />
+      <button type="button" class="btn btn-outline btn-xs" style="padding:2px 7px;font-weight:900;" onclick="stepSdsGelTotalLanes(1)" title="增加 1 欄">＋</button>
+    </div>`;
+
+  if (!lanes.length && !totalLanes) {
     return `
       <div style="background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:14px;text-align:center;color:var(--muted);font-size:12.5px;">
         🧬 新增 Lane 並填入預期片段 (kDa) 後，此處將自動生成 <strong>SDS-PAGE 模擬預期膠圖</strong>（僅供參考）。
@@ -3416,9 +3455,9 @@ function renderSdsGelSimHtml(nb, gelOverride = null) {
   }
 
   const leftAxisW = 68;
-  const laneW = 76;
+  const laneW = 74;
   const rightPad = 24;
-  const svgW = Math.max(540, leftAxisW + lanes.length * laneW + rightPad);
+  const svgW = Math.max(540, leftAxisW + totalLanes * laneW + rightPad);
   const topLabelH = 54;
   const stackH = 26;
   const sepTopY = topLabelH + stackH;
@@ -3437,14 +3476,26 @@ function renderSdsGelSimHtml(nb, gelOverride = null) {
     `;
   });
 
-  // Lanes
+  // Render exact totalLanes wells (1..totalLanes)
   let lanesSvg = '';
-  lanes.forEach((l, idx) => {
+  for (let idx = 0; idx < totalLanes; idx++) {
+    const l = lanes[idx] || null;
     const cx = leftAxisW + idx * laneW + laneW / 2;
     const bandX = cx - 22;
     const bandW = 44;
     const wellX = cx - 20;
     const wellW = 40;
+
+    if (!l) {
+      // Empty unused comb well
+      lanesSvg += `
+        <text x="${cx}" y="18" text-anchor="middle" font-size="11.5" font-weight="800" fill="#94a3b8">L${idx + 1}</text>
+        <text x="${cx}" y="34" text-anchor="middle" font-size="9.5" font-weight="600" fill="#cbd5e1">空孔</text>
+        <rect x="${wellX}" y="${topLabelH}" width="${wellW}" height="15" rx="2" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3,2" />
+      `;
+      continue;
+    }
+
     const isMarker = /marker|ladder/i.test(l.sample || '');
     const shortSample = (l.sample || '-').length > 10 ? (l.sample || '-').slice(0, 9) + '…' : (l.sample || '-');
     const laneTitle = (l.lane || `L${idx + 1}`).replace(/^Lane\s*/i, 'L');
@@ -3467,7 +3518,7 @@ function renderSdsGelSimHtml(nb, gelOverride = null) {
     } else {
       const kdas = parseKdaList(l.expectedKda);
       if (kdas.length) {
-        const isBsaLane = /^bsa\b/i.test((l.sample || '').trim());
+        const isBsaLane = /^bsa/i.test((l.sample || '').trim());
         // Subtle faint E. coli host background bands (skip for pure BSA control)
         if (!isBsaLane) {
           const hostMws = [115, 85, 62, 48, 37, 29, 21];
@@ -3492,9 +3543,12 @@ function renderSdsGelSimHtml(nb, gelOverride = null) {
         lanesSvg += `<text x="${cx}" y="${(sepTopY + sepH / 2).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#94a3b8">未填 kDa</text>`;
       }
     }
-  });
+  }
 
   const dyeY = sepTopY + sepH - 6;
+  const truncNote = lanes.length > totalLanes
+    ? `<div style="margin-top:6px;font-size:11.5px;color:var(--warn);font-weight:700;">⚠️ 上方表格共有 ${lanes.length} 欄，目前膠圖僅顯示前 ${totalLanes} 欄（可按上方「＋」調高膠圖 Lane 數）。</div>`
+    : '';
 
   return `
     <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:12px;">
@@ -3504,7 +3558,10 @@ function renderSdsGelSimHtml(nb, gelOverride = null) {
           <span class="tag tag-warn">⚠️ 僅供參考</span>
           <span style="font-size:11.5px;color:var(--muted);">${cfg.hint}</span>
         </div>
-        <div class="mode-pills no-print">${pctButtons}</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;" class="no-print">
+          ${laneCountControl}
+          <div class="mode-pills">${pctButtons}</div>
+        </div>
       </div>
       <div style="overflow-x:auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:8px;">
         <svg width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans TC',sans-serif;">
@@ -3518,10 +3575,10 @@ function renderSdsGelSimHtml(nb, gelOverride = null) {
           <text x="${leftAxisW - 9}" y="47" text-anchor="end" font-size="10.5" font-weight="800" fill="#0f4c81">kDa</text>
           <!-- Stacking Gel -->
           <rect x="${leftAxisW}" y="${topLabelH}" width="${svgW - leftAxisW - rightPad}" height="${stackH}" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1" />
-          <text x="${svgW - rightPad - 6}" y="${topLabelH + 17}" text-anchor="end" font-size="9" fill="#94a3b8">4% Stacking</text>
+          <text x="${leftAxisW - 9}" y="${topLabelH + 17}" text-anchor="end" font-size="8.5" fill="#94a3b8">4% 上膠</text>
           <!-- Separating Gel -->
           <rect x="${leftAxisW}" y="${sepTopY}" width="${svgW - leftAxisW - rightPad}" height="${sepH}" fill="url(#gelBgGrad)" stroke="#94a3b8" stroke-width="1.2" rx="2" />
-          <text x="${svgW - rightPad - 6}" y="${sepTopY + 14}" text-anchor="end" font-size="9.5" font-weight="700" fill="#64748b">${pct}% Separating Gel</text>
+          <text x="${svgW - rightPad - 6}" y="${sepTopY + 14}" text-anchor="end" font-size="9.5" font-weight="700" fill="#64748b">${pct}% Separating Gel (${totalLanes} 孔)</text>
           <!-- Grid & kDa Labels -->
           ${gridSvg}
           <!-- Dye Front -->
@@ -3531,6 +3588,7 @@ function renderSdsGelSimHtml(nb, gelOverride = null) {
           ${lanesSvg}
         </svg>
       </div>
+      ${truncNote}
       <div style="margin-top:8px;font-size:11.5px;color:#64748b;line-height:1.5;">
         ⚠️ <strong>模擬結果僅供參考：</strong>本膠圖依據對數分子量遷移模型（標準 Marker 10–180 kDa，橘紅 70 kDa / 藍綠 25 kDa）推算預期條帶位置，實際跑膠位置與顯色深淺會受蛋白質電荷、疏水性、轉譯後修飾、膠體配製誤差與電泳電壓時間影響。支援輸入單一數值（如 <code>45</code>）或多條帶（如 <code>45, 28</code>）。
       </div>
