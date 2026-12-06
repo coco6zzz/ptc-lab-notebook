@@ -680,6 +680,36 @@
     .gel-tab:not(.active) .gel-tab-close { background: #e2e8f0; color: #475569; }
     .gel-tab-close:hover { background: #ef4444; color: #fff; }
 
+
+    /* Auth Status Prompt Modal */
+    .auth-prompt-card {
+      background: #fff; border-radius: 18px; width: 100%; max-width: 420px;
+      padding: 22px 20px 18px;
+      box-shadow: 0 22px 50px rgba(15, 23, 42, 0.28);
+      border: 1.5px solid #bfdbfe;
+      text-align: center;
+    }
+    .auth-prompt-icon {
+      width: 54px; height: 54px; margin: 0 auto 10px;
+      border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 26px;
+      background: linear-gradient(135deg, #eff6ff, #f0fdfa);
+      border: 1.5px solid #93c5fd;
+    }
+    .auth-status-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 800; margin-bottom: 10px;
+    }
+    .auth-status-badge.offline { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }
+    .auth-status-badge.expired { background: var(--warn-bg); color: var(--warn); border: 1px solid #fde68a; }
+    .auth-status-badge.online  { background: var(--ok-bg); color: var(--ok); border: 1px solid #bbf7d0; }
+    .auth-prompt-title { font-size: 17px; font-weight: 900; color: var(--primary); margin-bottom: 6px; }
+    .auth-prompt-desc { font-size: 13px; color: var(--muted); line-height: 1.55; margin-bottom: 16px; }
+    .auth-prompt-actions { display: flex; flex-direction: column; gap: 8px; }
+    .sync-pill { cursor: pointer; }
+
     /* Meeting Report Overlay */
     .report-overlay {
       position: fixed; inset: 0; z-index: 200;
@@ -787,7 +817,7 @@
       <button class="btn btn-primary btn-sm editor-only hidden" onclick="openNewModal()">＋ 新增</button>
     </div>
     <div class="nav-right">
-      <span id="sync-status" class="sync-pill">🟢 本機已就緒</span>
+      <span id="sync-status" class="sync-pill" onclick="openAuthPromptModal('manual')" title="點擊檢視 Google 登入與雲端同步狀態">🟢 本機已就緒</span>
       <button class="btn btn-outline btn-sm editor-only hidden" onclick="openContinueModal()" title="將目前菌株清單一鍵帶入下一個實驗紀錄本">➡️ 帶入菌株接續</button>
       <button class="btn btn-teal btn-sm editor-only hidden" onclick="exportCurrentXlsxLocal()" title="下載成 Excel 檔到電腦/手機">⬇️ 下載 .xlsx</button>
       <button class="btn btn-primary btn-sm editor-only hidden" onclick="openMeetingReport()" title="隱藏 SOP 與輸入框，產生乾淨 Meeting A4 報告 / PDF">📊 Meeting 報告</button>
@@ -1108,6 +1138,19 @@
     <div id="meeting-report-sheet" class="report-sheet"></div>
   </div>
 
+  <!-- Modal: Auth / Cloud Login Status Prompt Box -->
+  <div id="modal-auth-prompt" class="modal-backdrop hidden" style="z-index:250;" onclick="if(event.target===this) closeModal('modal-auth-prompt')">
+    <div class="auth-prompt-card">
+      <div class="auth-prompt-icon" id="auth-prompt-icon">☁️</div>
+      <div id="auth-prompt-badge" class="auth-status-badge offline">🔴 目前未登入 Google 帳號</div>
+      <div class="auth-prompt-title" id="auth-prompt-title">請登入 Google 帳號以同步雲端紀錄</div>
+      <div class="auth-prompt-desc" id="auth-prompt-desc">
+        登入後，所有實驗數據會即時自動存成 Excel 檔至你的個人 Google 雲端硬碟，避免更換裝置或清除快取時遺失資料。
+      </div>
+      <div class="auth-prompt-actions" id="auth-prompt-actions"></div>
+    </div>
+  </div>
+
 <script>
 // ============================================================================
 // 🔧 一次性部署設定區（已填入你的 Google Client ID 與 PTC 實驗室助手網址）
@@ -1224,6 +1267,14 @@ let GOOGLE_AUTH = {
 };
 
 let driveAutoSyncTimer = null;
+let hasPendingCloudSync = false;
+const DRIVE_SYNC_STATE = {
+  inFlight: false,
+  needsResave: false,
+  pendingShowToast: false,
+  pendingAfterLogin: false,
+  pendingAfterLoginToast: false
+};
 let countdownTimer = null;
 let countdownRemain = 0;
 let countdownPaused = false;
@@ -1329,7 +1380,10 @@ function loadState() {
 
 function persistLocal(scheduleDrive = true) {
   const nb = getActiveNb();
-  if (nb) nb.updatedAt = new Date().toISOString();
+  if (nb) {
+    nb.updatedAt = new Date().toISOString();
+    if (scheduleDrive) nb.localDirty = true;
+  }
   try {
     localStorage.setItem(STORAGE_KEY_NBS, JSON.stringify(STATE.notebooks));
     localStorage.setItem(STORAGE_KEY_ACTIVE, STATE.activeId || '');
@@ -1337,14 +1391,19 @@ function persistLocal(scheduleDrive = true) {
     setSyncBadge('error', '⚠️ 本機空間已滿（請減少照片）');
     return;
   }
-  setSyncBadge('ok', `🟢 本機已同步 (${timeHM()})`);
 
   if (scheduleDrive && GOOGLE_AUTH.accessToken) {
+    hasPendingCloudSync = true;
     clearTimeout(driveAutoSyncTimer);
-    setSyncBadge('syncing', '⏳ 等待自動同步雲端 Excel...');
+    setSyncBadge('syncing', '⏳ 編輯中，即將自動同步雲端...');
     driveAutoSyncTimer = setTimeout(() => {
+      hasPendingCloudSync = false;
       saveCurrentToDrive(false);
-    }, 3500);
+    }, 2200);
+  } else if (scheduleDrive && !GOOGLE_AUTH.accessToken) {
+    setSyncBadge('syncing', `💾 僅存本機 · 未登入雲端 (${timeHM()})`);
+  } else {
+    setSyncBadge('ok', GOOGLE_AUTH.accessToken ? `☁️ 已連線 (${timeHM()})` : `🟢 本機已同步 (${timeHM()})`);
   }
 }
 
@@ -1564,10 +1623,64 @@ function clearGoogleAuthCache(keepAccountHint = false) {
   } catch (e) {}
 }
 
+function openAuthPromptModal(reason = 'startup') {
+  const modal = document.getElementById('modal-auth-prompt');
+  if (!modal) return;
+  const iconEl = document.getElementById('auth-prompt-icon');
+  const badgeEl = document.getElementById('auth-prompt-badge');
+  const titleEl = document.getElementById('auth-prompt-title');
+  const descEl = document.getElementById('auth-prompt-desc');
+  const actEl = document.getElementById('auth-prompt-actions');
+
+  const loggedIn = !!GOOGLE_AUTH.accessToken;
+  const hasRemembered = !loggedIn && !!GOOGLE_AUTH.userEmail;
+
+  if (loggedIn) {
+    iconEl.textContent = '☁️';
+    badgeEl.className = 'auth-status-badge online';
+    badgeEl.textContent = '🟢 已連線 Google 雲端硬碟';
+    titleEl.textContent = `目前登入：${GOOGLE_AUTH.userName || GOOGLE_AUTH.userEmail}`;
+    descEl.innerHTML = `帳號：<strong>${esc(GOOGLE_AUTH.userEmail || '')}</strong><br>編輯紀錄本時會自動同步為 <code>.xlsx</code> 至個人雲端資料夾 <strong>${esc(STATE.config.folderName)}</strong>。`;
+    actEl.innerHTML = `
+      ${APP_VIEW === 'editor' ? `<button type="button" class="btn btn-primary" onclick="closeModal('modal-auth-prompt'); saveCurrentToDrive(true);">☁️ 立即手動同步雲端 Excel</button>` : ''}
+      <button type="button" class="btn btn-outline" onclick="closeModal('modal-auth-prompt'); handleGoogleSignIn(true);">🔄 切換其他 Google 帳號</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-auth-prompt')">關閉</button>
+    `;
+  } else if (hasRemembered) {
+    iconEl.textContent = reason === 'expired_save' ? '⏰' : '⚡';
+    badgeEl.className = 'auth-status-badge expired';
+    badgeEl.textContent = reason === 'expired_save' ? '🟡 登入憑證已逾時 · 尚未寫入雲端' : '🟡 雲端連線待恢復（逾 1 小時自動逾時）';
+    titleEl.textContent = reason === 'expired_save' ? '請重新連線以完成剛才的雲端存檔' : '恢復 Google 雲端 Excel 同步';
+    descEl.innerHTML = reason === 'expired_save'
+      ? `已記住帳號 <strong>${esc(GOOGLE_AUTH.userEmail)}</strong>，你的資料已安全保存在本機。<br>點下方按鈕恢復連線後，系統會<strong>立刻自動把剛剛修改的資料補存至雲端</strong>（不需重按存檔）。`
+      : `已記住帳號 <strong>${esc(GOOGLE_AUTH.userEmail)}</strong>。<br>為確保數據即時同步成雲端 Excel，建議點擊下方按鈕一鍵恢復連線。`;
+    actEl.innerHTML = `
+      <button type="button" class="btn btn-primary" onclick="handleGoogleSignIn(false)">⚡ 一鍵恢復連線 (${esc(GOOGLE_AUTH.userEmail)})</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="handleGoogleSignIn(true)">🔄 切換其他 Google 帳號</button>
+      <button type="button" class="btn btn-outline btn-sm" style="color:var(--muted);" onclick="closeModal('modal-auth-prompt')">暫時先用本機模式（稍後再登）</button>
+    `;
+  } else {
+    iconEl.textContent = '🔐';
+    badgeEl.className = 'auth-status-badge offline';
+    badgeEl.textContent = '🔴 目前未登入 Google 帳號（僅本機暫存）';
+    titleEl.textContent = reason === 'expired_save' ? '請先登入 Google 帳號以存至雲端' : '歡迎使用 PTC 個人實驗紀錄本';
+    descEl.innerHTML = '請先登入個人 Google 帳號，系統才能讀取你雲端裡的 <code>.xlsx</code> 紀錄本，並在每次修改數據後自動備份至個人雲端。';
+    actEl.innerHTML = `
+      <button type="button" class="btn btn-primary" onclick="handleGoogleSignIn(false)">🔐 立即登入 Google 帳號</button>
+      <button type="button" class="btn btn-outline btn-sm" style="color:var(--muted);" onclick="closeModal('modal-auth-prompt')">暫時先用本機模式（不存雲端）</button>
+    `;
+  }
+  modal.classList.remove('hidden');
+}
+
 async function restoreGoogleSessionOnLoad() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_AUTH);
-    if (!raw) return;
+    if (!raw) {
+      updateCloudUI();
+      setTimeout(() => openAuthPromptModal('startup'), 350);
+      return;
+    }
     const saved = JSON.parse(raw);
     if (saved.userEmail) GOOGLE_AUTH.userEmail = saved.userEmail;
     if (saved.userName) GOOGLE_AUTH.userName = saved.userName;
@@ -1587,10 +1700,13 @@ async function restoreGoogleSessionOnLoad() {
         GOOGLE_AUTH.accessToken = null;
         clearGoogleAuthCache(true);
         updateCloudUI();
-        setSyncBadge('ok', '🟢 本機已即時同步');
+        setSyncBadge('syncing', '🟡 雲端連線已逾時，請重新連線');
+        openAuthPromptModal('startup');
       }
     } else {
       updateCloudUI();
+      setSyncBadge('syncing', '🟡 雲端連線待恢復');
+      setTimeout(() => openAuthPromptModal('startup'), 350);
     }
   } catch (e) { console.error(e); }
 }
@@ -1645,10 +1761,19 @@ async function onGoogleSignedIn(expiresInSec = 3500) {
     // 2. Ensure dedicated folder exists
     GOOGLE_AUTH.folderId = await ensureDriveFolder(STATE.config.folderName || DEFAULT_DRIVE_FOLDER);
     saveGoogleAuthCache(expiresInSec);
+    closeModal('modal-auth-prompt');
     updateCloudUI();
     await refreshDriveFileList();
     setSyncBadge('ok', `☁️ 已連線 (${GOOGLE_AUTH.userName || 'Google'})`);
     showToast(`歡迎 ${GOOGLE_AUTH.userName || ''}！已記住帳號並連線至個人雲端`);
+
+    // 若登入前使用者正要存檔，連線成功後立刻自動續存，免按第二次！
+    if (DRIVE_SYNC_STATE.pendingAfterLogin) {
+      const wantToast = DRIVE_SYNC_STATE.pendingAfterLoginToast;
+      DRIVE_SYNC_STATE.pendingAfterLogin = false;
+      DRIVE_SYNC_STATE.pendingAfterLoginToast = false;
+      await saveCurrentToDrive(wantToast);
+    }
   } catch (err) {
     console.error(err);
     setSyncBadge('error', '⚠️ 雲端連線失敗');
@@ -1727,12 +1852,36 @@ async function ensureDriveFolder(folderName) {
 }
 
 async function saveCurrentToDrive(showAlertToast = true) {
-  if (!GOOGLE_AUTH.accessToken) {
-    handleGoogleSignIn();
-    return;
+  // 若使用者正在中文輸入法組字或剛輸入完直接按存檔，先強制 blur 確保最後一筆輸入已寫入 STATE
+  if (showAlertToast && document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+    try { document.activeElement.blur(); } catch (e) {}
   }
+
+  clearTimeout(driveAutoSyncTimer);
+  hasPendingCloudSync = false;
+
   const nb = getActiveNb();
   if (!nb) return;
+
+  if (!GOOGLE_AUTH.accessToken) {
+    DRIVE_SYNC_STATE.pendingAfterLogin = true;
+    DRIVE_SYNC_STATE.pendingAfterLoginToast = showAlertToast;
+    openAuthPromptModal('expired_save');
+    return;
+  }
+
+  // 防併發覆蓋鎖：若上一筆上傳還在進行中，標記 needsResave，等它結束立刻用最新資料補傳一次
+  if (DRIVE_SYNC_STATE.inFlight) {
+    DRIVE_SYNC_STATE.needsResave = true;
+    if (showAlertToast) DRIVE_SYNC_STATE.pendingShowToast = true;
+    setSyncBadge('syncing', '☁️ 排隊同步最新修改中...');
+    return;
+  }
+
+  DRIVE_SYNC_STATE.inFlight = true;
+  const saveTargetId = nb.id;
+  const snapshotUpdatedAt = nb.updatedAt;
+
   try {
     setSyncBadge('syncing', '☁️ 正在儲存 Excel 至雲端...');
     if (!GOOGLE_AUTH.folderId) {
@@ -1764,25 +1913,58 @@ async function saveCurrentToDrive(showAlertToast = true) {
       GOOGLE_AUTH.accessToken = null;
       clearGoogleAuthCache(true);
       updateCloudUI();
-      setSyncBadge('error', '⚠️ 登入逾時，請重新登入');
+      setSyncBadge('error', '⚠️ 登入逾時，尚未寫入雲端');
+      DRIVE_SYNC_STATE.pendingAfterLogin = true;
+      DRIVE_SYNC_STATE.pendingAfterLoginToast = showAlertToast;
+      openAuthPromptModal('expired_save');
       return;
     }
     if (res.status === 404 && nb.driveFileId) {
       // File was deleted in Drive; recreate it
       nb.driveFileId = null;
+      DRIVE_SYNC_STATE.inFlight = false;
       return saveCurrentToDrive(showAlertToast);
     }
     if (!res.ok) throw new Error('上傳失敗 HTTP ' + res.status);
     const saved = await res.json();
     nb.driveFileId = saved.id;
+    nb.lastSyncedAt = snapshotUpdatedAt;
+    if (nb.updatedAt === snapshotUpdatedAt) {
+      nb.localDirty = false;
+    }
     persistLocal(false);
-    document.getElementById('nb-drive-badge').classList.remove('hidden');
+
+    const badge = document.getElementById('nb-drive-badge');
+    if (badge) badge.classList.remove('hidden');
+
+    // 同步更新雲端清單快取，讓首頁立即顯示最新修改時間
+    const nowIso = new Date().toISOString();
+    const existingIdx = (GOOGLE_AUTH.driveFiles || []).findIndex(f => f.id === saved.id);
+    if (existingIdx >= 0) {
+      GOOGLE_AUTH.driveFiles[existingIdx].name = filename;
+      GOOGLE_AUTH.driveFiles[existingIdx].modifiedTime = nowIso;
+    } else {
+      GOOGLE_AUTH.driveFiles.unshift({ id: saved.id, name: filename, modifiedTime: nowIso });
+    }
+    renderHomeDriveList();
+
     setSyncBadge('ok', `☁️ 雲端 Excel 已同步 (${timeHM()})`);
-    if (showAlertToast) showToast(`已存成 Excel 至雲端：${filename}`);
+    if (showAlertToast) showToast(`✓ 已存成 Excel 至雲端：${filename}`);
   } catch (err) {
     console.error(err);
     setSyncBadge('error', '⚠️ 雲端同步失敗（本機已保留）');
     if (showAlertToast) alert('儲存至 Google 雲端失敗：' + err.message);
+  } finally {
+    DRIVE_SYNC_STATE.inFlight = false;
+    // 若上傳期間使用者又修改了資料，立刻自動補傳最新一版（確保絕不漏存）
+    const curNb = getActiveNb();
+    const editedDuringUpload = curNb && curNb.id === saveTargetId && curNb.updatedAt !== snapshotUpdatedAt;
+    if (DRIVE_SYNC_STATE.needsResave || editedDuringUpload) {
+      const nextToast = DRIVE_SYNC_STATE.pendingShowToast;
+      DRIVE_SYNC_STATE.needsResave = false;
+      DRIVE_SYNC_STATE.pendingShowToast = false;
+      setTimeout(() => saveCurrentToDrive(nextToast), 150);
+    }
   }
 }
 
@@ -1831,13 +2013,44 @@ function renderDriveFileList() {
 
 async function loadNotebookFromDrive(fileId, fileName) {
   try {
-    setSyncBadge('syncing', '📥 正在從雲端讀取 Excel...');
-    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
-      headers: { Authorization: 'Bearer ' + GOOGLE_AUTH.accessToken }
+    setSyncBadge('syncing', '📥 正在從雲端讀取最新 Excel...');
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&_ts=${Date.now()}`, {
+      headers: { Authorization: 'Bearer ' + GOOGLE_AUTH.accessToken },
+      cache: 'no-store'
     });
+    if (res.status === 401) {
+      GOOGLE_AUTH.accessToken = null;
+      clearGoogleAuthCache(true);
+      updateCloudUI();
+      openAuthPromptModal('startup');
+      return;
+    }
     if (!res.ok) throw new Error('下載失敗 HTTP ' + res.status);
     const buf = await res.arrayBuffer();
     const nb = parseNotebookFromXlsxArrayBuffer(buf, fileId);
+
+    // 防止舊雲端檔意外覆蓋本機尚未同步的較新修改
+    const localExisting = STATE.notebooks[nb.id];
+    if (localExisting && localExisting.updatedAt && nb.updatedAt && localExisting.updatedAt > nb.updatedAt) {
+      const localTime = new Date(localExisting.updatedAt).toLocaleString('zh-TW', { hour12: false });
+      const cloudTime = new Date(nb.updatedAt).toLocaleString('zh-TW', { hour12: false });
+      const useCloud = confirm(
+        `⚠️ 偵測到本機有較新的修改紀錄！\n` +
+        `• 本機版本：${localTime}\n` +
+        `• 雲端版本：${cloudTime}\n\n` +
+        `按「確定」改用雲端版本（會覆蓋本機修改）；\n` +
+        `按「取消」保留較新的本機版本並直接開啟。`
+      );
+      if (!useCloud) {
+        STATE.activeId = localExisting.id;
+        openEditor(localExisting.id);
+        closeModal('modal-open');
+        showToast('已保留較新的本機版本（可按雲端同步更新上去）');
+        return;
+      }
+    }
+
+    nb.localDirty = false;
     STATE.notebooks[nb.id] = nb;
     STATE.activeId = nb.id;
     persistLocal(false);
@@ -5115,7 +5328,15 @@ function updateAppViewChrome() {
 
 function goHome() {
   if (APP_VIEW === 'editor' && getActiveNb()) {
+    if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+      try { document.activeElement.blur(); } catch (e) {}
+    }
+    const nb = getActiveNb();
     persistLocal(false);
+    // 若剛剛還在倒數自動同步（或本機有未同步修改），回首頁前立刻補傳至雲端
+    if (GOOGLE_AUTH.accessToken && (hasPendingCloudSync || (nb && nb.localDirty))) {
+      saveCurrentToDrive(false);
+    }
   }
   APP_VIEW = 'home';
   updateAppViewChrome();
