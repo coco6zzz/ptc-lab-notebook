@@ -904,7 +904,7 @@
       <section class="card">
         <div class="card-header">
           <div class="card-title">☁️ Google 雲端硬碟紀錄本（PTC_個人實驗紀錄本/*.xlsx）</div>
-          <button id="home-btn-refresh-drive" class="btn btn-outline btn-xs hidden" onclick="refreshDriveFileList()">🔄 重新整理雲端</button>
+          <button id="home-btn-refresh-drive" class="btn btn-outline btn-xs hidden" onclick="refreshDriveFileList(true)">🔄 同步雲端最新資料</button>
         </div>
         <div id="home-drive-list"></div>
       </section>
@@ -999,7 +999,7 @@
         <div id="drive-list-section" class="hidden" style="margin-bottom:16px;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
             <strong style="font-size:13px;color:var(--primary);">☁️ 我的 Google 雲端硬碟（PTC_個人實驗紀錄本/*.xlsx）</strong>
-            <button class="btn btn-outline btn-xs" onclick="refreshDriveFileList()">🔄 重新整理雲端</button>
+            <button class="btn btn-outline btn-xs" onclick="refreshDriveFileList(true)">🔄 同步雲端最新資料</button>
           </div>
           <div id="drive-files-container" style="font-size:12px;color:var(--muted);">載入中...</div>
         </div>
@@ -1413,8 +1413,25 @@ function setSyncBadge(mode, text) {
   el.textContent = text;
 }
 
+let LAST_CLOUD_CHECK_AT = 0;
 window.addEventListener('beforeunload', () => persistLocal(false));
-document.addEventListener('visibilitychange', () => { if (document.hidden) persistLocal(false); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    persistLocal(false);
+    const nb = getActiveNb();
+    if (APP_VIEW === 'editor' && GOOGLE_AUTH.accessToken && (hasPendingCloudSync || (nb && nb.localDirty))) {
+      saveCurrentToDrive(false);
+    }
+  } else if (GOOGLE_AUTH.accessToken && Date.now() - LAST_CLOUD_CHECK_AT > 15000) {
+    LAST_CLOUD_CHECK_AT = Date.now();
+    if (APP_VIEW === 'editor') {
+      const nb = getActiveNb();
+      if (nb && nb.driveFileId) checkActiveNotebookCloudUpdate(nb.id);
+    } else {
+      refreshDriveFileList(true);
+    }
+  }
+});
 
 // ============================================================================
 // 📊 SheetJS Excel (.xlsx) 雙向建構與解析引擎（含 100% 狀態無損還原）
@@ -1900,8 +1917,8 @@ async function saveCurrentToDrive(showAlertToast = true) {
     form.append('file', new Blob([xlsxBytes], { type: mimeType }));
 
     const url = nb.driveFileId
-      ? `https://www.googleapis.com/upload/drive/v3/files/${nb.driveFileId}?uploadType=multipart`
-      : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
+      ? `https://www.googleapis.com/upload/drive/v3/files/${nb.driveFileId}?uploadType=multipart&fields=id,name,modifiedTime`
+      : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,modifiedTime`;
     const method = nb.driveFileId ? 'PATCH' : 'POST';
 
     const res = await fetch(url, {
@@ -1927,7 +1944,9 @@ async function saveCurrentToDrive(showAlertToast = true) {
     }
     if (!res.ok) throw new Error('上傳失敗 HTTP ' + res.status);
     const saved = await res.json();
+    const serverModTime = saved.modifiedTime || new Date().toISOString();
     nb.driveFileId = saved.id;
+    nb.driveModifiedTime = serverModTime;
     nb.lastSyncedAt = snapshotUpdatedAt;
     if (nb.updatedAt === snapshotUpdatedAt) {
       nb.localDirty = false;
@@ -1938,13 +1957,12 @@ async function saveCurrentToDrive(showAlertToast = true) {
     if (badge) badge.classList.remove('hidden');
 
     // 同步更新雲端清單快取，讓首頁立即顯示最新修改時間
-    const nowIso = new Date().toISOString();
     const existingIdx = (GOOGLE_AUTH.driveFiles || []).findIndex(f => f.id === saved.id);
     if (existingIdx >= 0) {
       GOOGLE_AUTH.driveFiles[existingIdx].name = filename;
-      GOOGLE_AUTH.driveFiles[existingIdx].modifiedTime = nowIso;
+      GOOGLE_AUTH.driveFiles[existingIdx].modifiedTime = serverModTime;
     } else {
-      GOOGLE_AUTH.driveFiles.unshift({ id: saved.id, name: filename, modifiedTime: nowIso });
+      GOOGLE_AUTH.driveFiles.unshift({ id: saved.id, name: filename, modifiedTime: serverModTime });
     }
     renderHomeDriveList();
 
@@ -1968,20 +1986,140 @@ async function saveCurrentToDrive(showAlertToast = true) {
   }
 }
 
-async function refreshDriveFileList() {
+async function refreshDriveFileList(autoPull = true) {
   if (!GOOGLE_AUTH.accessToken || !GOOGLE_AUTH.folderId) return;
   const container = document.getElementById('drive-files-container');
-  container.innerHTML = '載入雲端 Excel 清單中...';
+  if (container) container.innerHTML = '載入雲端 Excel 清單中...';
   try {
+    LAST_CLOUD_CHECK_AT = Date.now();
     const q = encodeURIComponent(`'${GOOGLE_AUTH.folderId}' in parents and trashed=false`);
-    const url = `https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime,webViewLink)`;
-    const res = await fetch(url, { headers: { Authorization: 'Bearer ' + GOOGLE_AUTH.accessToken } });
+    const url = `https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime,webViewLink)&_ts=${Date.now()}`;
+    const res = await fetch(url, {
+      headers: { Authorization: 'Bearer ' + GOOGLE_AUTH.accessToken },
+      cache: 'no-store'
+    });
+    if (res.status === 401) {
+      GOOGLE_AUTH.accessToken = null;
+      clearGoogleAuthCache(true);
+      updateCloudUI();
+      return;
+    }
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     GOOGLE_AUTH.driveFiles = (data.files || []).filter(f => f.name.toLowerCase().endsWith('.xlsx'));
     renderDriveFileList();
+    if (autoPull) {
+      await autoSyncNewerFromDrive();
+    }
   } catch (err) {
-    container.innerHTML = `<span style="color:var(--danger);">無法讀取雲端清單：${esc(err.message)}</span>`;
+    if (container) container.innerHTML = `<span style="color:var(--danger);">無法讀取雲端清單：${esc(err.message)}</span>`;
+  }
+}
+
+let AUTO_PULL_IN_FLIGHT = false;
+async function autoSyncNewerFromDrive() {
+  if (AUTO_PULL_IN_FLIGHT || !GOOGLE_AUTH.accessToken || !GOOGLE_AUTH.driveFiles.length) return;
+  AUTO_PULL_IN_FLIGHT = true;
+  let pulledCount = 0;
+  try {
+    // 檢查最近 15 份雲端紀錄本，自動將「本機沒有」或「其他裝置有較新修改」的紀錄拉回本機
+    const targets = GOOGLE_AUTH.driveFiles.slice(0, 15).filter(f => {
+      const localMatch = Object.values(STATE.notebooks || {}).find(nb => nb.driveFileId === f.id);
+      if (!localMatch) return true;
+      if (localMatch.localDirty) return false; // 本機有未上傳修改時不靜默覆蓋
+      const cloudMs = f.modifiedTime ? new Date(f.modifiedTime).getTime() : 0;
+      const localRefStr = localMatch.driveModifiedTime || localMatch.lastSyncedAt || localMatch.updatedAt || '';
+      const localMs = localRefStr ? new Date(localRefStr).getTime() : 0;
+      return cloudMs > localMs + 2000;
+    });
+
+    if (!targets.length) return;
+    setSyncBadge('syncing', `☁️ 正在同步 ${targets.length} 份跨裝置最新紀錄...`);
+
+    for (const f of targets) {
+      try {
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media&_ts=${Date.now()}`, {
+          headers: { Authorization: 'Bearer ' + GOOGLE_AUTH.accessToken },
+          cache: 'no-store'
+        });
+        if (!res.ok) continue;
+        const buf = await res.arrayBuffer();
+        const nb = parseNotebookFromXlsxArrayBuffer(buf, f.id);
+        const existing = STATE.notebooks[nb.id];
+        if (existing && existing.localDirty) continue;
+        nb.driveFileId = f.id;
+        nb.driveModifiedTime = f.modifiedTime || new Date().toISOString();
+        nb.localDirty = false;
+        STATE.notebooks[nb.id] = nb;
+        pulledCount++;
+      } catch (e) {
+        console.warn('Skip non-PTC or unreadable xlsx:', f.name, e);
+      }
+    }
+
+    if (pulledCount > 0) {
+      persistLocal(false);
+      if (APP_VIEW === 'home') renderHomeDashboard();
+      else if (APP_VIEW === 'editor' && STATE.activeId && STATE.notebooks[STATE.activeId]) renderAll();
+      setSyncBadge('ok', `☁️ 跨裝置已同步 (${timeHM()})`);
+      showToast(`☁️ 已自動同步 ${pulledCount} 份來自其他裝置的最新紀錄！`);
+    } else {
+      setSyncBadge('ok', `☁️ 已連線 (${GOOGLE_AUTH.userName || 'Google'})`);
+    }
+  } finally {
+    AUTO_PULL_IN_FLIGHT = false;
+  }
+}
+
+async function checkActiveNotebookCloudUpdate(nbId) {
+  const nb = STATE.notebooks[nbId];
+  if (!nb || !nb.driveFileId || !GOOGLE_AUTH.accessToken || DRIVE_SYNC_STATE.inFlight) return;
+  try {
+    const metaRes = await fetch(`https://www.googleapis.com/drive/v3/files/${nb.driveFileId}?fields=id,name,modifiedTime&_ts=${Date.now()}`, {
+      headers: { Authorization: 'Bearer ' + GOOGLE_AUTH.accessToken },
+      cache: 'no-store'
+    });
+    if (!metaRes.ok) return;
+    const meta = await metaRes.json();
+    const cloudMs = meta.modifiedTime ? new Date(meta.modifiedTime).getTime() : 0;
+    const localRefStr = nb.driveModifiedTime || nb.lastSyncedAt || nb.updatedAt || '';
+    const localMs = localRefStr ? new Date(localRefStr).getTime() : 0;
+
+    if (cloudMs > localMs + 2000) {
+      if (nb.localDirty) {
+        const useCloud = confirm(
+          `☁️ 偵測到其他裝置剛更新了「${nb.title}」！
+` +
+          `但此裝置也有尚未上傳的修改。
+
+` +
+          `按「確定」載入其他裝置的最新雲端版本；
+` +
+          `按「取消」保留目前這台裝置的內容。`
+        );
+        if (!useCloud) return;
+      }
+      setSyncBadge('syncing', '☁️ 偵測到其他裝置更新，同步中...');
+      const fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${nb.driveFileId}?alt=media&_ts=${Date.now()}`, {
+        headers: { Authorization: 'Bearer ' + GOOGLE_AUTH.accessToken },
+        cache: 'no-store'
+      });
+      if (!fileRes.ok) return;
+      const buf = await fileRes.arrayBuffer();
+      const cloudNb = parseNotebookFromXlsxArrayBuffer(buf, nb.driveFileId);
+      cloudNb.driveModifiedTime = meta.modifiedTime;
+      cloudNb.localDirty = false;
+      STATE.notebooks[cloudNb.id] = cloudNb;
+      if (STATE.activeId === nbId) {
+        STATE.activeId = cloudNb.id;
+        persistLocal(false);
+        if (APP_VIEW === 'editor') renderAll();
+      }
+      setSyncBadge('ok', `☁️ 已同步最新雲端資料 (${timeHM()})`);
+      showToast('☁️ 已自動載入其他裝置的最新修改！');
+    }
+  } catch (e) {
+    console.warn('Cloud freshness check skipped:', e);
   }
 }
 
@@ -2050,11 +2188,13 @@ async function loadNotebookFromDrive(fileId, fileName) {
       }
     }
 
+    const matchedMeta = (GOOGLE_AUTH.driveFiles || []).find(f => f.id === fileId);
+    if (matchedMeta && matchedMeta.modifiedTime) nb.driveModifiedTime = matchedMeta.modifiedTime;
     nb.localDirty = false;
     STATE.notebooks[nb.id] = nb;
     STATE.activeId = nb.id;
     persistLocal(false);
-    openEditor(nb.id);
+    openEditor(nb.id, true);
     closeModal('modal-open');
     setSyncBadge('ok', `☁️ 已從雲端載入 (${timeHM()})`);
     showToast(`已讀取雲端 Excel：${fileName}`);
@@ -5344,7 +5484,7 @@ function goHome() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function openEditor(id) {
+function openEditor(id, skipCloudCheck = false) {
   if (!id || !STATE.notebooks[id]) {
     showToast('找不到該紀錄本');
     goHome();
@@ -5356,6 +5496,9 @@ function openEditor(id) {
   updateAppViewChrome();
   renderAll();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (!skipCloudCheck && GOOGLE_AUTH.accessToken && STATE.notebooks[id].driveFileId) {
+    checkActiveNotebookCloudUpdate(id);
+  }
 }
 
 function viewNotebookReportFromHome(id) {
